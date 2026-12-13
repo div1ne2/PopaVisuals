@@ -30,7 +30,7 @@ public class ExampleModClient implements ClientModInitializer {
         openGuiKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.popavisuals.open_gui",
                 InputConstants.Type.KEYBOARD,
-                InputConstants.KEY_RSHIFT,
+                InputConstants.KEY_RSHIFT, // Код клавиши Right Shift
                 category
         ));
 
@@ -62,7 +62,8 @@ public class ExampleModClient implements ClientModInitializer {
         );
 
         // 5. Рендер мира: JumpCircles (LevelRenderEvents вместо WorldRenderEvents)
-        LevelRenderEvents.AFTER_ENTITIES.register(context -> {
+        // AFTER_ENTITIES в 26.3 заменён на AFTER_TRANSLUCENT_FEATURES
+        LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(context -> {
             if (jumpCircles.isEnabled()) {
                 jumpCircles.renderWorld(context);
             }

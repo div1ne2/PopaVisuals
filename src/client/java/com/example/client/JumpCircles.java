@@ -32,14 +32,20 @@ public class JumpCircles {
         Player player = mc.player;
         boolean onGround = player.onGround();
 
+        // Прыжок: были на земле -> теперь в воздухе, скорость вверх > 0.1
         if (wasOnGround && !onGround && player.getDeltaMovement().y > 0.1) {
             activeRings.add(new Ring(player.getX(), player.getY() + 0.1, player.getZ()));
         }
         wasOnGround = onGround;
 
+        // Удаляем устаревшие кольца
         activeRings.removeIf(ring -> ++ring.age > ring.maxAge);
     }
 
+    /**
+     * Вызывается из LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.
+     * Совместимо с Sodium (только частицы, без прямых вызовов рендера).
+     */
     public void renderWorld(LevelRenderContext context) {
         if (!enabled || activeRings.isEmpty()) return;
         var level = Minecraft.getInstance().level;
@@ -47,6 +53,7 @@ public class JumpCircles {
 
         for (Ring ring : activeRings) {
             double progress = (double) ring.age / ring.maxAge;
+            // Кольцо плавно расширяется от 0.4 до 1.6 блоков
             double radius = 0.4 + progress * 1.2;
             int points = 28;
 
@@ -54,6 +61,7 @@ public class JumpCircles {
                 double angle = 2 * Math.PI * i / points;
                 double dx = Math.cos(angle) * radius;
                 double dz = Math.sin(angle) * radius;
+                // END_ROD даёт неоновое свечение; Sodium рендерит частицы корректно
                 level.addParticle(ParticleTypes.END_ROD,
                         ring.x + dx, ring.y, ring.z + dz,
                         0, 0.01, 0);

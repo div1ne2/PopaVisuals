@@ -22,7 +22,6 @@ public class ExampleModClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        // 1. Клавиша Right Shift (без GLFW, используем InputConstants)
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath(MOD_ID, "main")
         );
@@ -30,27 +29,25 @@ public class ExampleModClient implements ClientModInitializer {
         openGuiKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.popavisuals.open_gui",
                 InputConstants.Type.KEYBOARD,
-                InputConstants.KEY_RSHIFT, // Код клавиши Right Shift
+                InputConstants.KEY_RSHIFT,
                 category
         ));
 
-        // 2. Инициализация модулей
         jumpCircles = new JumpCircles();
         watermarkHUD = new WatermarkHUD();
         jumpCircles.setEnabled(true);
         watermarkHUD.setEnabled(true);
 
-        // 3. Тик: открытие GUI
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openGuiKey.consumeClick()) {
-                if (client.screen == null) {
+                // Minecraft.screen удалён в 26.3, используем client.gui.screen()
+                if (client.gui.screen() == null) {
                     client.gui.setScreen(new ClickGuiScreen());
                 }
             }
             jumpCircles.onTick(client);
         });
 
-        // 4. HUD: Watermark
         HudElementRegistry.attachElementAfter(
                 VanillaHudElements.HOTBAR,
                 Identifier.fromNamespaceAndPath(MOD_ID, "watermark"),
@@ -61,8 +58,6 @@ public class ExampleModClient implements ClientModInitializer {
                 }
         );
 
-        // 5. Рендер мира: JumpCircles (LevelRenderEvents вместо WorldRenderEvents)
-        // AFTER_ENTITIES в 26.3 заменён на AFTER_TRANSLUCENT_FEATURES
         LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(context -> {
             if (jumpCircles.isEnabled()) {
                 jumpCircles.renderWorld(context);

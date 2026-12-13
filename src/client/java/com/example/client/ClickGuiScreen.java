@@ -1,7 +1,9 @@
 package com.example.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public class ClickGuiScreen extends Screen {
@@ -87,23 +89,23 @@ public class ClickGuiScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             int left = (this.width - PANEL_WIDTH) / 2;
             int top  = (this.height - PANEL_HEIGHT) / 2;
 
             int y = top + 48;
-            if (isRowClicked(left, y, mouseX, mouseY)) {
+            if (isRowClicked(left, y, event.x(), event.y())) {
                 ExampleModClient.jumpCircles.toggle();
                 return true;
             }
             y += ROW_HEIGHT;
-            if (isRowClicked(left, y, mouseX, mouseY)) {
+            if (isRowClicked(left, y, event.x(), event.y())) {
                 ExampleModClient.watermarkHUD.toggle();
                 return true;
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     private boolean isRowClicked(int panelLeft, int rowY, double mx, double my) {

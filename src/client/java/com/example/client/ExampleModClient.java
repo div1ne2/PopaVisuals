@@ -42,9 +42,9 @@ public class ExampleModClient implements ClientModInitializer {
         // 3. Тик: открытие GUI и обновление модулей
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openGuiKey.consumeClick()) {
-                // Исправлено: используем стандартное поле screen и метод setScreen у Minecraft
-                if (client.screen == null) {
-                    client.setScreen(new ClickGuiScreen());
+                // ✅ ИСПРАВЛЕНО: используем client.gui.screen() и client.gui.setScreen()
+                if (client.gui.screen() == null) {
+                    client.gui.setScreen(new ClickGuiScreen());
                 }
             }
             jumpCircles.onTick(client);

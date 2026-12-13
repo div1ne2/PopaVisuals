@@ -6,7 +6,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -22,6 +21,7 @@ public class ExampleModClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        // 1. Клавиша Right Shift
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath(MOD_ID, "main")
         );
@@ -33,21 +33,24 @@ public class ExampleModClient implements ClientModInitializer {
                 category
         ));
 
+        // 2. Инициализация модулей
         jumpCircles = new JumpCircles();
         watermarkHUD = new WatermarkHUD();
         jumpCircles.setEnabled(true);
         watermarkHUD.setEnabled(true);
 
+        // 3. Тик: открытие GUI и обновление модулей
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openGuiKey.consumeClick()) {
-                // Minecraft.screen удалён в 26.3, используем client.gui.screen()
-                if (client.gui.screen() == null) {
-                    client.gui.setScreen(new ClickGuiScreen());
+                // Исправлено: используем стандартное поле screen и метод setScreen у Minecraft
+                if (client.screen == null) {
+                    client.setScreen(new ClickGuiScreen());
                 }
             }
             jumpCircles.onTick(client);
         });
 
+        // 4. HUD: Watermark
         HudElementRegistry.attachElementAfter(
                 VanillaHudElements.HOTBAR,
                 Identifier.fromNamespaceAndPath(MOD_ID, "watermark"),
@@ -57,11 +60,5 @@ public class ExampleModClient implements ClientModInitializer {
                     }
                 }
         );
-
-        LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(context -> {
-            if (jumpCircles.isEnabled()) {
-                jumpCircles.renderWorld(context);
-            }
-        });
     }
 }

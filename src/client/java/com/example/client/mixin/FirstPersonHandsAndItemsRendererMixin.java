@@ -12,6 +12,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -19,6 +20,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 public class FirstPersonHandsAndItemsRendererMixin {
 
+    @Unique
+    private boolean popavisuals$transformed = false;
+
+    @Unique
+    private boolean popavisuals$pushed = false;
+
+    @Inject(method = "submitArmWithItem", at = @At("HEAD"))
+    private void onArmStart(CallbackInfo ci) {
+        this.popavisuals$transformed = false;
+        this.popavisuals$pushed = false;
+    }
+
+    // Пустая рука (Main / Off Hand)
     @Inject(
         method = "submitArmWithItem",
         at = @At(
@@ -41,9 +55,10 @@ public class FirstPersonHandsAndItemsRendererMixin {
             int lightCoords,
             CallbackInfo ci
     ) {
-        applyViewModelTransform(poseStack);
+        applyViewModelTransform(poseStack, hand == InteractionHand.MAIN_HAND);
     }
 
+    // Предмет в руке (Main / Off Hand)
     @Inject(
         method = "submitArmWithItem",
         at = @At(
@@ -66,10 +81,39 @@ public class FirstPersonHandsAndItemsRendererMixin {
             int lightCoords,
             CallbackInfo ci
     ) {
-        applyViewModelTransform(poseStack);
+        applyViewModelTransform(poseStack, hand == InteractionHand.MAIN_HAND);
     }
 
-    private void applyViewModelTransform(PoseStack poseStack) {
+    // Резервный инжект для пустой руки напрямую в renderPlayerArm по HumanoidArm.RIGHT / LEFT
+    @Inject(method = "renderPlayerArm", at = @At("HEAD"))
+    private void onRenderPlayerArm(
+            PoseStack poseStack,
+            SubmitNodeCollector submitNodeCollector,
+            int lightCoords,
+            float inverseArmHeight,
+            float attackValue,
+            HumanoidArm arm,
+            PlayerRenderState playerState,
+            CallbackInfo ci
+    ) {
+        applyViewModelTransform(poseStack, arm == HumanoidArm.RIGHT);
+    }
+
+    @Inject(method = "submitArmWithItem", at = @At("RETURN"))
+    private void onArmReturn(CallbackInfo ci, PoseStack poseStack) {
+        if (this.popavisuals$pushed) {
+            poseStack.popPose();
+            this.popavisuals$pushed = false;
+            this.popavisuals$transformed = false;
+        }
+    }
+
+    @Unique
+    private void applyViewModelTransform(PoseStack poseStack, boolean isMainHand) {
+        if (this.popavisuals$transformed) {
+            return;
+        }
+
         ViewModel vm = (ViewModel) ModuleManager.MODULES.stream()
                 .filter(m -> m instanceof ViewModel)
                 .findFirst()
@@ -79,12 +123,36 @@ public class FirstPersonHandsAndItemsRendererMixin {
             return;
         }
 
-        poseStack.translate(vm.offsetX, vm.offsetY, vm.offsetZ);
+        this.popavisuals$transformed = true;
 
-        if (vm.rotX != 0.0f) poseStack.rotateDegrees(Axis.XP, vm.rotX);
-        if (vm.rotY != 0.0f) poseStack.rotateDegrees(Axis.YP, vm.rotY);
-        if (vm.rotZ != 0.0f) poseStack.rotateDegrees(Axis.ZP, vm.rotZ);
+        float ox, oy, oz, sc, rx, ry, rz;
+        if (isMainHand) {
+            ox = vm.mainX;
+            oy = vm.mainY;
+            oz = vm.mainZ;
+            sc = vm.mainScale;
+            rx = vm.mainRotX;
+            ry = vm.mainRotY;
+            rz = vm.mainRotZ;
+        } else {
+            ox = vm.offX;
+            oy = vm.offY;
+            oz = vm.offZ;
+            sc = vm.offScale;
+            rx = vm.offRotX;
+            ry = vm.offRotY;
+            rz = vm.offRotZ;
+        }
 
-        poseStack.scale(vm.scale, vm.scale, vm.scale);
+        poseStack.pushPose();
+        this.popavisuals$pushed = true;
+
+        poseStack.translate(ox, oy, oz);
+
+        if (rx != 0.0f) poseStack.rotateDegrees(Axis.XP, rx);
+        if (ry != 0.0f) poseStack.rotateDegrees(Axis.YP, ry);
+        if (rz != 0.0f) poseStack.rotateDegrees(Axis.ZP, rz);
+
+        poseStack.scale(sc, sc, sc);
     }
 }

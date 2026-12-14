@@ -17,7 +17,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class FirstPersonHandsAndItemsRendererMixin {
 
     @Inject(method = "submitHandsWithItems", at = @At("HEAD"))
-    private void onRenderHands(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state, CallbackInfo ci) {
+    private void onRenderHands(
+            float partialTick,
+            PoseStack poseStack,
+            SubmitNodeCollector submitNodeCollector,
+            PlayerRenderState playerState,
+            FirstPersonHandsAndItemsRenderState state,
+            CallbackInfo ci
+    ) {
         ViewModel vm = (ViewModel) ModuleManager.MODULES.stream()
                 .filter(m -> m instanceof ViewModel)
                 .findFirst()
@@ -31,7 +38,7 @@ public class FirstPersonHandsAndItemsRendererMixin {
         try {
             poseStack.translate(vm.offsetX, vm.offsetY, vm.offsetZ);
 
-            // ✅ В 26.3 mulPose заменён на rotateDegrees для градусов
+            // В Minecraft 26.3 mulPose(Quaternionf) удалён — используем rotateDegrees
             if (vm.rotX != 0.0f) poseStack.rotateDegrees(Axis.XP, vm.rotX);
             if (vm.rotY != 0.0f) poseStack.rotateDegrees(Axis.YP, vm.rotY);
             if (vm.rotZ != 0.0f) poseStack.rotateDegrees(Axis.ZP, vm.rotZ);

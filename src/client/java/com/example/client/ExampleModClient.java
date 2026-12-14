@@ -44,7 +44,6 @@ public class ExampleModClient implements ClientModInitializer {
                 Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
                 (graphics, deltaTracker) -> {
                     for (Module m : ModuleManager.MODULES) {
-                        // Рендерим модуль, если он включен ИЛИ если открыт GUI (для предпросмотра TargetHUD)
                         boolean isPreview = MC.gui.screen() instanceof ClickGuiScreen && m instanceof TargetHUD;
                         if (m.isEnabled() || isPreview) {
                             m.onRenderHud(graphics, deltaTracker);

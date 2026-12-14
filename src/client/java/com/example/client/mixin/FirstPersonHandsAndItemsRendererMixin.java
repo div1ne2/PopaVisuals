@@ -23,12 +23,11 @@ public class FirstPersonHandsAndItemsRendererMixin {
         method = "submitArmWithItem",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;applyItemArmTransform(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/entity/HumanoidArm;F)V",
-            ordinal = 0,
-            shift = At.Shift.AFTER
+            target = "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;renderPlayerArm(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;IFFLnet/minecraft/world/entity/HumanoidArm;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;)V",
+            shift = At.Shift.BEFORE
         )
     )
-    private void onAfterArmTransform(
+    private void onRenderEmptyArm(
             PlayerRenderState playerState,
             FirstPersonHandsAndItemsRenderState state,
             float partialTicks,
@@ -45,15 +44,26 @@ public class FirstPersonHandsAndItemsRendererMixin {
         applyViewModelTransform(poseStack);
     }
 
-    @Inject(method = "renderPlayerArm", at = @At("HEAD"))
-    private void onRenderPlayerArm(
+    @Inject(
+        method = "submitArmWithItem",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/item/ItemStackRenderState;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V",
+            shift = At.Shift.BEFORE
+        )
+    )
+    private void onRenderHeldItem(
+            PlayerRenderState playerState,
+            FirstPersonHandsAndItemsRenderState state,
+            float partialTicks,
+            float xRot,
+            InteractionHand hand,
+            float attack,
+            ItemStack itemStack,
+            float inverseArmHeight,
             PoseStack poseStack,
             SubmitNodeCollector submitNodeCollector,
             int lightCoords,
-            float inverseArmHeight,
-            float attackValue,
-            HumanoidArm arm,
-            PlayerRenderState playerState,
             CallbackInfo ci
     ) {
         applyViewModelTransform(poseStack);

@@ -28,23 +28,18 @@ public class FirstPersonHandsAndItemsRendererMixin {
         }
 
         poseStack.pushPose();
-        poseStack.translate(vm.offsetX, vm.offsetY, vm.offsetZ);
+        try {
+            poseStack.translate(vm.offsetX, vm.offsetY, vm.offsetZ);
 
-        if (vm.rotX != 0.0f) poseStack.mulPose(Axis.XP.rotationDegrees(vm.rotX));
-        if (vm.rotY != 0.0f) poseStack.mulPose(Axis.YP.rotationDegrees(vm.rotY));
-        if (vm.rotZ != 0.0f) poseStack.mulPose(Axis.ZP.rotationDegrees(vm.rotZ));
+            // ✅ В 26.3 mulPose заменён на rotateDegrees для градусов
+            if (vm.rotX != 0.0f) poseStack.rotateDegrees(Axis.XP, vm.rotX);
+            if (vm.rotY != 0.0f) poseStack.rotateDegrees(Axis.YP, vm.rotY);
+            if (vm.rotZ != 0.0f) poseStack.rotateDegrees(Axis.ZP, vm.rotZ);
 
-        poseStack.scale(vm.scale, vm.scale, vm.scale);
-    }
-
-    @Inject(method = "submitHandsWithItems", at = @At("RETURN"))
-    private void onRenderHandsReturn(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state, CallbackInfo ci) {
-        ViewModel vm = (ViewModel) ModuleManager.MODULES.stream()
-                .filter(m -> m instanceof ViewModel)
-                .findFirst()
-                .orElse(null);
-
-        if (vm != null && vm.isEnabled()) {
+            poseStack.scale(vm.scale, vm.scale, vm.scale);
+        } catch (Exception e) {
+            e.printStackTrace();
+        } finally {
             poseStack.popPose();
         }
     }

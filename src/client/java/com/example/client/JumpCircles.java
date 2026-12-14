@@ -7,58 +7,48 @@ import net.minecraft.world.entity.player.Player;
 import java.util.ArrayList;
 import java.util.List;
 
-public class JumpCircles {
-
-    private boolean enabled = true;
+public class JumpCircles extends Module {
     private boolean wasOnGround = true;
+    private final List<Ring> activeRings = new ArrayList<>();
 
     private static class Ring {
         final double x, y, z;
         int age;
-        final int maxAge = 15; // Живёт 15 тиков (0.75 секунды)
+        final int maxAge = 15;
         Ring(double x, double y, double z) { this.x = x; this.y = y; this.z = z; }
     }
 
-    private final List<Ring> activeRings = new ArrayList<>();
+    public JumpCircles() {
+        super("JumpCircles");
+    }
 
-    public boolean isEnabled() { return enabled; }
-    public void setEnabled(boolean e) { this.enabled = e; }
-    public void toggle() { this.enabled = !this.enabled; }
-
-    public void onTick(Minecraft mc) {
-        if (!enabled || mc.player == null || mc.level == null) return;
+    @Override
+    public void onTick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
 
         Player player = mc.player;
         boolean onGround = player.onGround();
 
-        // Если игрок только что прыгнул
         if (wasOnGround && !onGround && player.getDeltaMovement().y > 0.1) {
             activeRings.add(new Ring(player.getX(), player.getY() + 0.1, player.getZ()));
         }
         wasOnGround = onGround;
 
-        // Спавним частицы для активных колец и обновляем их возраст
         if (!activeRings.isEmpty()) {
-            var level = mc.level;
             for (Ring ring : activeRings) {
                 double progress = (double) ring.age / ring.maxAge;
-                double radius = 0.4 + progress * 1.2; // Плавное расширение
+                double radius = 0.4 + progress * 1.2;
                 int points = 28;
 
                 for (int i = 0; i < points; i++) {
                     double angle = 2 * Math.PI * i / points;
                     double dx = Math.cos(angle) * radius;
                     double dz = Math.sin(angle) * radius;
-                    
-                    // Частицы спавнятся каждый тик, создавая иллюзию плавного кольца
-                    level.addParticle(ParticleTypes.END_ROD,
-                            ring.x + dx, ring.y, ring.z + dz,
-                            0, 0.01, 0);
+                    mc.level.addParticle(ParticleTypes.END_ROD, ring.x + dx, ring.y, ring.z + dz, 0, 0.01, 0);
                 }
             }
         }
-
-        // Удаляем устаревшие кольца
         activeRings.removeIf(ring -> ++ring.age > ring.maxAge);
     }
 }

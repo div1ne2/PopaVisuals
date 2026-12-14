@@ -11,17 +11,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
 public class ExampleModClient implements ClientModInitializer {
-
     public static final String MOD_ID = "popavisuals";
     public static final Minecraft MC = Minecraft.getInstance();
-
     private static KeyMapping openGuiKey;
-    public static JumpCircles jumpCircles;
-    public static WatermarkHUD watermarkHUD;
 
     @Override
     public void onInitializeClient() {
-        // 1. Клавиша Right Shift
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath(MOD_ID, "main")
         );
@@ -33,30 +28,23 @@ public class ExampleModClient implements ClientModInitializer {
                 category
         ));
 
-        // 2. Инициализация модулей
-        jumpCircles = new JumpCircles();
-        watermarkHUD = new WatermarkHUD();
-        jumpCircles.setEnabled(true);
-        watermarkHUD.setEnabled(true);
+        ModuleManager.init();
 
-        // 3. Тик: открытие GUI и обновление модулей
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openGuiKey.consumeClick()) {
-                // ✅ ИСПРАВЛЕНО: используем client.gui.screen() и client.gui.setScreen()
                 if (client.gui.screen() == null) {
                     client.gui.setScreen(new ClickGuiScreen());
                 }
             }
-            jumpCircles.onTick(client);
+            ModuleManager.onTick();
         });
 
-        // 4. HUD: Watermark
         HudElementRegistry.attachElementAfter(
                 VanillaHudElements.HOTBAR,
-                Identifier.fromNamespaceAndPath(MOD_ID, "watermark"),
+                Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
                 (graphics, deltaTracker) -> {
-                    if (watermarkHUD.isEnabled()) {
-                        watermarkHUD.render(graphics, deltaTracker);
+                    for (Module m : ModuleManager.MODULES) {
+                        if (m.isEnabled()) m.onRenderHud(graphics, deltaTracker);
                     }
                 }
         );

@@ -10,7 +10,6 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.resources.Identifier;
 
@@ -58,8 +57,8 @@ public class ExampleModClient implements ClientModInitializer {
                     !HudDragManager.onMouseReleased()
             );
 
-            // Рендерим HUD-виджеты поверх чата
-            ScreenEvents.afterRender(screen).register((s, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) -> {
+            // Все параметры без явных типов — компилятор выведет их из сигнатуры afterRender
+            ScreenEvents.afterRender(screen).register((s, graphics, mouseX, mouseY, tickDelta) -> {
                 HudDragManager.renderAllHudWidgets(graphics, mouseX, mouseY);
             });
         });

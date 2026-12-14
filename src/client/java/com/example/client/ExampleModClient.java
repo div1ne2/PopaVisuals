@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.resources.Identifier;
 
 public class ExampleModClient implements ClientModInitializer {
@@ -43,8 +44,9 @@ public class ExampleModClient implements ClientModInitializer {
                 VanillaHudElements.HOTBAR,
                 Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
                 (graphics, deltaTracker) -> {
-                    // Когда ClickGuiScreen открыт, HUD-виджеты рисует сам ClickGuiScreen (поверх затемнения, для перетаскивания)
-                    if (MC.gui.screen() instanceof ClickGuiScreen) {
+                    // В ClickGUI и ChatScreen HUD-виджеты рисуются поверх этих экранов для перетаскивания
+                    if (MC.gui.screen() instanceof ClickGuiScreen
+                            || MC.gui.screen() instanceof ChatScreen) {
                         return;
                     }
                     for (Module m : ModuleManager.MODULES) {

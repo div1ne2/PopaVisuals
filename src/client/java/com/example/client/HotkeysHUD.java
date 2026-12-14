@@ -3,7 +3,6 @@ package com.example.client;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -61,13 +60,11 @@ public class HotkeysHUD extends Module {
         drawBorderedRoundedRect(g, x, y, WIDTH, totalH, 7, CARD_BG, CARD_BORDER);
 
         FontHelper.drawText(g, mc.font, "Hotkeys", x + 8, y + 7, TEXT_HEADER, false);
-        // Иконка NAME_TAG в шапке
-        drawItemIcon(g, Items.NAME_TAG, x + WIDTH - 22, y + 4);
+        drawIconTag(g, x + WIDTH - 20, y + 4, ICON_BLUE);
         g.fill(x + 6, y + HEADER_H - 1, x + WIDTH - 6, y + HEADER_H, HEADER_SEP);
 
         int ry = y + HEADER_H + 4;
         for (BindEntry e : entries) {
-            // Ровная цветная точка 4x4
             g.fill(x + 8, ry + 4, x + 12, ry + 8, ICON_BLUE);
             FontHelper.drawText(g, mc.font, e.label(), x + 18, ry + 1, TEXT_WHITE, false);
 

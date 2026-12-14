@@ -3,6 +3,7 @@ package com.example.client;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ChatScreen;
 
 public final class HudDragManager {
 
@@ -17,10 +18,8 @@ public final class HudDragManager {
     }
 
     public static boolean onMouseClicked(double mouseX, double mouseY, int button) {
-        if (button != 0) return false; // ЛКМ
+        if (button != 0) return false;
 
-        Minecraft mc = Minecraft.getInstance();
-        // Ищем сверху вниз по списку HUD-модулей
         for (int i = ModuleManager.MODULES.size() - 1; i >= 0; i--) {
             Module m = ModuleManager.MODULES.get(i);
             if (m.getCategory() != Module.Category.HUD) continue;
@@ -46,8 +45,8 @@ public final class HudDragManager {
         int nx = (int) mouseX - dragOffsetX;
         int ny = (int) mouseY - dragOffsetY;
 
-        nx = Math.max(0, Math.min(screenW - draggingModule.getWidth(), nx));
-        ny = Math.max(0, Math.min(screenH - draggingModule.getHeight(), ny));
+        nx = Math.max(0, Math.min(Math.max(0, screenW - draggingModule.getWidth()), nx));
+        ny = Math.max(0, Math.min(Math.max(0, screenH - draggingModule.getHeight()), ny));
 
         draggingModule.setPosition(nx, ny);
         return true;
@@ -69,7 +68,6 @@ public final class HudDragManager {
         for (Module m : ModuleManager.MODULES) {
             if (m.getCategory() != Module.Category.HUD) continue;
             if (!shouldShow(m)) continue;
-
             m.onRenderHud(g, delta);
         }
         renderHoverHighlights(g, mouseX, mouseY);
@@ -97,7 +95,7 @@ public final class HudDragManager {
     private static boolean shouldShow(Module m) {
         Minecraft mc = Minecraft.getInstance();
         boolean isPreview = (mc.gui.screen() instanceof ClickGuiScreen
-                || mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)
+                || mc.gui.screen() instanceof ChatScreen)
                 && m instanceof TargetHUD;
         return m.isEnabled() || isPreview;
     }

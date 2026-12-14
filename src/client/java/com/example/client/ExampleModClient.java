@@ -45,9 +45,10 @@ public class ExampleModClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (!(screen instanceof ChatScreen)) return;
 
-            // Не отменяем mouseClicked, чтобы MouseHandler запустил отслеживание перетаскивания
             ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
-                HudDragManager.onMouseClicked(event.x(), event.y(), event.button());
+                if (event.button() == 0 && HudDragManager.onMouseClicked(event.x(), event.y(), event.button())) {
+                    return false;
+                }
                 return true;
             });
 
@@ -68,6 +69,13 @@ public class ExampleModClient implements ClientModInitializer {
             });
 
             ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, tickDelta) -> {
+                if (HudDragManager.isDragging()) {
+                    if (client.mouseHandler.isLeftPressed()) {
+                        HudDragManager.onMouseDragged(mouseX, mouseY);
+                    } else {
+                        HudDragManager.onMouseReleased();
+                    }
+                }
                 HudDragManager.renderAllHudWidgets(graphics, mouseX, mouseY);
             });
         });

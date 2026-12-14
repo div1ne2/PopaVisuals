@@ -12,7 +12,7 @@ public class ActiveModulesHUD extends Module {
     private int x = 130;
     private int y = 40;
 
-    private static final int WIDTH = 142;
+    private static final int WIDTH = 148;
     private static final int HEADER_H = 22;
     private static final int ROW_H = 16;
 

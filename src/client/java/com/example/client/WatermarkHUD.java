@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.world.item.Items;
 
 public class WatermarkHUD extends Module {
 
@@ -20,7 +21,6 @@ public class WatermarkHUD extends Module {
     private static final int TEXT_WHITE     = 0xFFFFFFFF;
     private static final int TEXT_MUTED     = 0xFF9AA0B4;
     private static final int ICON_CYAN      = 0xFF38BDF8;
-    private static final int ICON_YELLOW    = 0xFFFFC857;
     private static final int SEP_COLOR      = 0x22FFFFFF;
 
     public WatermarkHUD() {
@@ -35,24 +35,27 @@ public class WatermarkHUD extends Module {
 
         String nick = mc.getUser().getName();
         String fps = mc.getFps() + " fps";
-        String mode = mc.hasSingleplayerServer() ? "Local" : getPingText(mc);
+        String pingStr = getPingText(mc);
         String server = getServerLabel(mc);
         String tps = "20 tick/s";
 
+        // Расчёт ширины первой капсулы
         int w1 = 26;
         w1 += FontHelper.textWidth(mc.font, nick) + 8;
-        w1 += 12 + FontHelper.textWidth(mc.font, fps) + 8;
-        w1 += 1 + 8;
-        w1 += 8 + FontHelper.textWidth(mc.font, mode) + 10;
+        w1 += 13 + FontHelper.textWidth(mc.font, fps) + 8;
+        w1 += 1 + 7;
+        w1 += 9 + FontHelper.textWidth(mc.font, pingStr) + 9;
 
-        int w2 = 10 + 8 + FontHelper.textWidth(mc.font, server) + 8
-                + 10 + FontHelper.textWidth(mc.font, tps) + 10;
+        // Расчёт ширины второй капсулы
+        int w2 = 15 + FontHelper.textWidth(mc.font, server) + 8
+                + 15 + FontHelper.textWidth(mc.font, tps) + 8;
         int h = 22;
         int gap = 8;
 
         this.lastWidth = w1 + gap + w2;
         this.lastHeight = h;
 
+        // Капсула 1
         drawBorderedRoundedRect(g, x, y, w1, h, 6, CAPSULE_BG, CAPSULE_BORDER);
 
         int curX = x + 4;
@@ -63,43 +66,53 @@ public class WatermarkHUD extends Module {
         FontHelper.drawText(g, mc.font, nick, curX, y + 7, TEXT_WHITE, false);
         curX += FontHelper.textWidth(mc.font, nick) + 8;
 
-        drawLightningIcon(g, curX, y + 6, ICON_YELLOW);
-        curX += 9;
+        // Иконка FPS — Blaze Powder
+        drawItemIcon(g, Items.BLAZE_POWDER, curX, y + 5);
+        curX += 13;
         FontHelper.drawText(g, mc.font, fps, curX, y + 7, TEXT_WHITE, false);
         curX += FontHelper.textWidth(mc.font, fps) + 8;
 
         g.fill(curX, y + 5, curX + 1, y + h - 5, SEP_COLOR);
         curX += 7;
 
-        drawSignalIcon(g, curX, y + 6, ICON_CYAN);
+        // Аккуратные ровные полоски сигнала (без лесенок)
+        g.fill(curX, y + 11, curX + 2, y + 15, ICON_CYAN);
+        g.fill(curX + 3, y + 8, curX + 5, y + 15, ICON_CYAN);
+        g.fill(curX + 6, y + 5, curX + 8, y + 15, ICON_CYAN);
         curX += 9;
-        FontHelper.drawText(g, mc.font, mode, curX, y + 7, TEXT_MUTED, false);
 
+        // Всегда показываем пинг (... ms)
+        FontHelper.drawText(g, mc.font, pingStr, curX, y + 7, TEXT_MUTED, false);
+
+        // Капсула 2
         int x2 = x + w1 + gap;
         drawBorderedRoundedRect(g, x2, y, w2, h, 6, CAPSULE_BG, CAPSULE_BORDER);
 
-        int c2 = x2 + 8;
-        drawGlobeIcon(g, c2, y + 6, ICON_CYAN);
-        c2 += 10;
+        int c2 = x2 + 6;
+        // Иконка сервера — Ender Pearl
+        drawItemIcon(g, Items.ENDER_PEARL, c2, y + 5);
+        c2 += 15;
         FontHelper.drawText(g, mc.font, server, c2, y + 7, TEXT_WHITE, false);
-        c2 += FontHelper.textWidth(mc.font, server) + 10;
+        c2 += FontHelper.textWidth(mc.font, server) + 8;
 
-        drawClockIcon(g, c2, y + 6, ICON_CYAN);
-        c2 += 10;
+        // Иконка tick/s — Clock
+        drawItemIcon(g, Items.CLOCK, c2, y + 5);
+        c2 += 15;
         FontHelper.drawText(g, mc.font, tps, c2, y + 7, TEXT_MUTED, false);
     }
 
     private String getPingText(Minecraft mc) {
+        int ping = 0;
         try {
             ClientPacketListener conn = mc.getConnection();
             if (conn != null && mc.player != null) {
                 PlayerInfo info = conn.getPlayerInfo(mc.player.getUUID());
                 if (info != null) {
-                    return info.getLatency() + " ms";
+                    ping = info.getLatency();
                 }
             }
         } catch (Exception ignored) {}
-        return "Online";
+        return ping + " ms";
     }
 
     private String getServerLabel(Minecraft mc) {
@@ -107,39 +120,6 @@ public class WatermarkHUD extends Module {
         ServerData data = mc.getCurrentServer();
         if (data != null && data.ip != null && !data.ip.isEmpty()) return data.ip;
         return "Multiplayer";
-    }
-
-    private void drawLightningIcon(GuiGraphicsExtractor g, int x, int y, int color) {
-        g.fill(x + 4, y, x + 7, y + 4, color);
-        g.fill(x + 2, y + 4, x + 6, y + 6, color);
-        g.fill(x + 1, y + 6, x + 4, y + 9, color);
-        g.fill(x + 3, y + 9, x + 6, y + 10, color);
-        g.fill(x, y + 6, x + 2, y + 8, color);
-        g.fill(x + 5, y + 2, x + 8, y + 5, color);
-    }
-
-    private void drawSignalIcon(GuiGraphicsExtractor g, int x, int y, int color) {
-        g.fill(x, y + 6, x + 2, y + 9, color);
-        g.fill(x + 3, y + 4, x + 5, y + 9, color);
-        g.fill(x + 6, y + 2, x + 8, y + 9, color);
-        g.fill(x + 9, y, x + 11, y + 9, color);
-    }
-
-    private void drawGlobeIcon(GuiGraphicsExtractor g, int x, int y, int color) {
-        g.fill(x + 2, y, x + 7, y + 2, color);
-        g.fill(x + 2, y + 7, x + 7, y + 9, color);
-        g.fill(x, y + 2, x + 2, y + 7, color);
-        g.fill(x + 7, y + 2, x + 9, y + 7, color);
-        g.fill(x + 3, y + 3, x + 6, y + 6, color);
-    }
-
-    private void drawClockIcon(GuiGraphicsExtractor g, int x, int y, int color) {
-        g.fill(x + 2, y, x + 7, y + 2, color);
-        g.fill(x + 2, y + 7, x + 7, y + 9, color);
-        g.fill(x, y + 2, x + 2, y + 7, color);
-        g.fill(x + 7, y + 2, x + 9, y + 7, color);
-        g.fill(x + 4, y + 2, x + 5, y + 5, color);
-        g.fill(x + 4, y + 4, x + 7, y + 5, color);
     }
 
     @Override public int getX() { return x; }

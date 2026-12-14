@@ -23,7 +23,7 @@ public class ClickGuiScreen extends Screen {
 
     private static final int CONTENT_PADDING_X = 14;
     private static final int CONTENT_PADDING_TOP = 10;
-    private static final int CONTENT_PADDING_BOTTOM = 10;
+    private static final int CONTENT_PADDING_BOTTOM = 22; // место под подсказку внизу
     private static final int COLUMN_GAP = 12;
 
     private static final int CARD_HEIGHT = 34;
@@ -32,6 +32,7 @@ public class ClickGuiScreen extends Screen {
 
     private static final int TAB_HEIGHT = 22;
     private static final int SLIDER_ROW_HEIGHT = 26;
+    private static final int VIEWMODEL_SLIDER_COUNT = 7;
 
     private static final int DOCK_BUTTON_SIZE = 32;
     private static final int DOCK_GAP = 6;
@@ -47,7 +48,6 @@ public class ClickGuiScreen extends Screen {
     private static final int COLOR_CARD_ACTIVE    = 0xFF1F1C2C;
     private static final int COLOR_CARD_HOVER     = 0xFF272338;
     private static final int COLOR_CARD_BORDER    = 0x28FFFFFF;
-    private static final int COLOR_CARD_DISABLED  = 0x00000000;
     private static final int COLOR_CARD_DIS_HOVER = 0x12FFFFFF;
 
     private static final int COLOR_SETTINGS_BG    = 0xFF171520;
@@ -67,10 +67,10 @@ public class ClickGuiScreen extends Screen {
     private static final int COLOR_DOCK_BORDER    = 0x22FFFFFF;
 
     private static final int[] ACCENT_COLORS = {
-            0xFF7B4DFF,
-            0xFF3B82F6,
-            0xFF2DD4BF,
-            0xFFEC4899
+            0xFF7B4DFF, // Фиолетовый
+            0xFF3B82F6, // Синий
+            0xFF2DD4BF, // Мятный
+            0xFFEC4899  // Малиновый
     };
 
     private final Set<Module> expandedModules = new HashSet<>();
@@ -187,8 +187,8 @@ public class ClickGuiScreen extends Screen {
         int columnWidth = (contentWidth - COLUMN_GAP) / 2;
 
         List<Module> visibleModules = getFilteredModules();
-        int[] measureY = {contentTop, contentTop};
 
+        int[] measureY = {contentTop, contentTop};
         for (int i = 0; i < visibleModules.size(); i++) {
             Module m = visibleModules.get(i);
             int col = i % 2;
@@ -226,12 +226,12 @@ public class ClickGuiScreen extends Screen {
                 int settingsY = colY[col];
                 if (m instanceof ViewModel vm) {
                     int dropdownX = cardX + 4;
-                    int dropdownWidth = columnWidth - 8;
+                    int dropdownW = columnWidth - 8;
                     int sliderX = dropdownX + 10;
-                    int sliderWidth = dropdownWidth - 20;
+                    int sliderWidth = dropdownW - 20;
 
-                    int sliderStartY = settingsY + 6 + TAB_HEIGHT + 4;
-                    for (int s = 0; s < 7; s++) {
+                    int sliderStartY = settingsY + 6 + TAB_HEIGHT + 6;
+                    for (int s = 0; s < VIEWMODEL_SLIDER_COUNT; s++) {
                         int rowY = sliderStartY + s * SLIDER_ROW_HEIGHT;
                         int barY = rowY + 14;
                         snapshot.sliders.add(new SliderRowLayout(
@@ -264,9 +264,18 @@ public class ClickGuiScreen extends Screen {
 
     private int getSettingsHeight(Module m) {
         if (m instanceof ViewModel) {
-            return 6 + TAB_HEIGHT + 4 + 7 * SLIDER_ROW_HEIGHT + 6;
+            // 6 верх + 22 вкладки + 6 отступ + 7*26 слайдеры + 10 низ = 226
+            return 6 + TAB_HEIGHT + 6 + VIEWMODEL_SLIDER_COUNT * SLIDER_ROW_HEIGHT + 10;
         }
         return 28;
+    }
+
+    private String searchDisplayText() {
+        boolean blink = (System.currentTimeMillis() / 500L) % 2L == 0L;
+        if (searchQuery.isEmpty()) {
+            return "Search modules..." + (searchFocused && blink ? "|" : "");
+        }
+        return searchQuery + (searchFocused && blink ? "|" : "");
     }
 
     @Override
@@ -274,14 +283,19 @@ public class ClickGuiScreen extends Screen {
         LayoutSnapshot layout = computeLayout();
         int accent = accentColor();
 
+        // Затемнение фона
         graphics.fill(0, 0, this.width, this.height, 0x88000000);
+
+        // Главное окно
         drawBorderedRoundedRect(graphics, layout.panelX, layout.panelY, PANEL_WIDTH, PANEL_HEIGHT,
                 PANEL_RADIUS, COLOR_PANEL_BG, COLOR_PANEL_BORDER);
 
+        // Шапка и разделитель
         drawHeader(graphics, layout, mouseX, mouseY, accent);
         graphics.fill(layout.panelX + 1, layout.panelY + HEADER_HEIGHT,
                 layout.panelX + PANEL_WIDTH - 1, layout.panelY + HEADER_HEIGHT + 1, COLOR_HEADER_SEP);
 
+        // Контент под scissor
         graphics.enableScissor(layout.contentLeft - 2, layout.contentTop - 2,
                 layout.contentRight + 2, layout.contentBottom + 2);
 
@@ -292,19 +306,32 @@ public class ClickGuiScreen extends Screen {
                     layout.panelX + (PANEL_WIDTH - tw) / 2,
                     layout.contentTop + 60, COLOR_TEXT_MUTED, false);
         } else {
+            // 1. Рисуем карточки модулей
             for (CardLayout card : layout.cards) {
                 drawModuleCard(graphics, card, mouseX, mouseY, accent);
             }
+
+            // 2. Один раз рисуем фон и вкладки для каждого раскрытого ViewModel
+            for (CardLayout card : layout.cards) {
+                if (card.expanded && card.module instanceof ViewModel vm) {
+                    drawViewModelContainerOnce(graphics, card, vm, accent);
+                }
+            }
+
+            // 3. Поверх контейнера рисуем все слайдеры (без перерисовки фона!)
             for (SliderRowLayout sl : layout.sliders) {
-                drawViewModelDropdownAndSlider(graphics, layout, sl, mouseX, mouseY, accent);
+                drawViewModelSliderOnly(graphics, sl, accent);
             }
         }
 
-        String footer = "LMB - toggle  |  RMB / ... - settings";
-        graphics.text(this.font, footer,
-                layout.panelX + 16, layout.panelY + PANEL_HEIGHT - 14, COLOR_TEXT_DIM, false);
-
         graphics.disableScissor();
+
+        // Подсказка внизу — СТРОГО после disableScissor() и выше нижней рамки
+        String footer = "LMB - toggle  |  RMB - settings";
+        graphics.text(this.font, footer,
+                layout.panelX + 16, layout.panelY + PANEL_HEIGHT - 15, COLOR_TEXT_DIM, false);
+
+        // Нижний Dock
         drawDock(graphics, layout, mouseX, mouseY, accent);
     }
 
@@ -313,17 +340,18 @@ public class ClickGuiScreen extends Screen {
         int x = layout.panelX;
         int y = layout.panelY;
 
+        // Логотип
         drawPulseLogo(g, x + 16, y + 16, accent);
 
+        // Поиск или вкладки
         if (searchFocused || !searchQuery.isEmpty()) {
             int boxX = x + 44;
             int boxY = y + 10;
-            int boxW = 190;
+            int boxW = 200;
             int boxH = 24;
             fillRoundedRect(g, boxX, boxY, boxW, boxH, 6, 0xFF1D1A29);
-            String display = searchQuery.isEmpty() ? "Search modules..." : searchQuery + (searchFocused ? "_" : "");
             int color = searchQuery.isEmpty() ? COLOR_TEXT_MUTED : COLOR_TEXT_ACTIVE;
-            g.text(this.font, display, boxX + 8, boxY + 8, color, false);
+            g.text(this.font, searchDisplayText(), boxX + 8, boxY + 8, color, false);
         } else {
             int tabX = x + 44;
             for (Module.Category cat : Module.Category.values()) {
@@ -345,7 +373,10 @@ public class ClickGuiScreen extends Screen {
             }
         }
 
+        // Правая часть шапки
         int rightX = x + PANEL_WIDTH - 16;
+
+        // Аватар
         int avatarX = rightX - 20;
         int avatarY = y + 11;
         fillRoundedRect(g, avatarX, avatarY, 20, 20, 5, 0xFF2A2736);
@@ -354,15 +385,17 @@ public class ClickGuiScreen extends Screen {
         g.fill(avatarX + 14, avatarY + 14, avatarX + 18, avatarY + 18, 0xFF2BD67B);
         g.fill(avatarX + 15, avatarY + 15, avatarX + 17, avatarY + 17, 0xFFFFFFFF);
 
+        // Иконка поиска
         int searchX = rightX - 54;
         int searchY = y + 14;
-        boolean searchHover = mouseX >= searchX - 4 && mouseX <= searchX + 18
+        boolean searchHover = mouseX >= searchX - 6 && mouseX <= searchX + 20
                 && mouseY >= y + 8 && mouseY <= y + 36;
         drawSearchIcon(g, searchX, searchY, searchFocused || searchHover ? COLOR_TEXT_ACTIVE : COLOR_TEXT_MUTED);
 
+        // Иконка темы
         int themeX = rightX - 88;
         int themeY = y + 14;
-        boolean themeHover = mouseX >= themeX - 4 && mouseX <= themeX + 18
+        boolean themeHover = mouseX >= themeX - 6 && mouseX <= themeX + 20
                 && mouseY >= y + 8 && mouseY <= y + 36;
         drawThemeIcon(g, themeX, themeY, themeHover ? 0xFFFFD166 : accent);
     }
@@ -402,8 +435,7 @@ public class ClickGuiScreen extends Screen {
         int h = card.height;
 
         boolean hovered = mouseX >= x && mouseX <= x + w
-                && mouseY >= y && mouseY <= y + h
-                && mouseY >= (this.height - PANEL_HEIGHT) / 2 - 10 + HEADER_HEIGHT;
+                && mouseY >= y && mouseY <= y + h;
 
         boolean enabled = m.isEnabled();
 
@@ -438,19 +470,9 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
-    private void drawViewModelDropdownAndSlider(GuiGraphicsExtractor g, LayoutSnapshot layout,
-                                                SliderRowLayout sl, int mouseX, int mouseY, int accent) {
-        ViewModel vm = sl.module;
-
-        CardLayout parentCard = null;
-        for (CardLayout c : layout.cards) {
-            if (c.module == vm && c.expanded) {
-                parentCard = c;
-                break;
-            }
-        }
-        if (parentCard == null) return;
-
+    // Рисует ТОЛЬКО фон выпадающей панели и вкладки Main/Off Hand (один раз!)
+    private void drawViewModelContainerOnce(GuiGraphicsExtractor g, CardLayout parentCard,
+                                            ViewModel vm, int accent) {
         int dropdownX = parentCard.x + 4;
         int dropdownY = parentCard.y + parentCard.height;
         int dropdownW = parentCard.width - 8;
@@ -459,35 +481,39 @@ public class ClickGuiScreen extends Screen {
         drawBorderedRoundedRect(g, dropdownX, dropdownY, dropdownW, dropdownH, 8,
                 COLOR_SETTINGS_BG, COLOR_SETTINGS_BORD);
 
-        if (sl.index == 0) {
-            int tabX = dropdownX + 10;
-            int tabY = dropdownY + 6;
-            int tabTotalW = dropdownW - 20;
-            int halfW = tabTotalW / 2;
-            int tabH = TAB_HEIGHT;
+        // Вкладки Main Hand / Off Hand
+        int tabX = dropdownX + 10;
+        int tabY = dropdownY + 6;
+        int tabTotalW = dropdownW - 20;
+        int halfW = tabTotalW / 2;
+        int tabH = TAB_HEIGHT;
 
-            if (!offHandTab) {
-                fillRoundedRect(g, tabX, tabY, halfW - 2, tabH, 6, accent);
-                g.text(this.font, "Main Hand",
-                        tabX + (halfW - 2 - this.font.width("Main Hand")) / 2,
-                        tabY + 7, 0xFFFFFFFF, false);
+        if (!offHandTab) {
+            fillRoundedRect(g, tabX, tabY, halfW - 2, tabH, 6, accent);
+            g.text(this.font, "Main Hand",
+                    tabX + (halfW - 2 - this.font.width("Main Hand")) / 2,
+                    tabY + 7, 0xFFFFFFFF, false);
 
-                fillRoundedRect(g, tabX + halfW + 2, tabY, halfW - 2, tabH, 6, COLOR_TAB_IDLE);
-                g.text(this.font, "Off Hand",
-                        tabX + halfW + 2 + (halfW - 2 - this.font.width("Off Hand")) / 2,
-                        tabY + 7, COLOR_TEXT_MUTED, false);
-            } else {
-                fillRoundedRect(g, tabX, tabY, halfW - 2, tabH, 6, COLOR_TAB_IDLE);
-                g.text(this.font, "Main Hand",
-                        tabX + (halfW - 2 - this.font.width("Main Hand")) / 2,
-                        tabY + 7, COLOR_TEXT_MUTED, false);
+            fillRoundedRect(g, tabX + halfW + 2, tabY, halfW - 2, tabH, 6, COLOR_TAB_IDLE);
+            g.text(this.font, "Off Hand",
+                    tabX + halfW + 2 + (halfW - 2 - this.font.width("Off Hand")) / 2,
+                    tabY + 7, COLOR_TEXT_MUTED, false);
+        } else {
+            fillRoundedRect(g, tabX, tabY, halfW - 2, tabH, 6, COLOR_TAB_IDLE);
+            g.text(this.font, "Main Hand",
+                    tabX + (halfW - 2 - this.font.width("Main Hand")) / 2,
+                    tabY + 7, COLOR_TEXT_MUTED, false);
 
-                fillRoundedRect(g, tabX + halfW + 2, tabY, halfW - 2, tabH, 6, accent);
-                g.text(this.font, "Off Hand",
-                        tabX + halfW + 2 + (halfW - 2 - this.font.width("Off Hand")) / 2,
-                        tabY + 7, 0xFFFFFFFF, false);
-            }
+            fillRoundedRect(g, tabX + halfW + 2, tabY, halfW - 2, tabH, 6, accent);
+            g.text(this.font, "Off Hand",
+                    tabX + halfW + 2 + (halfW - 2 - this.font.width("Off Hand")) / 2,
+                    tabY + 7, 0xFFFFFFFF, false);
         }
+    }
+
+    // Рисует только сам ползунок и его текст поверх уже нарисованного контейнера
+    private void drawViewModelSliderOnly(GuiGraphicsExtractor g, SliderRowLayout sl, int accent) {
+        ViewModel vm = sl.module;
 
         String scaleLabel = sl.offHand ? "Off Scale" : "Main Scale";
         String[] labels = {"Offset X", "Offset Y", "Offset Z", scaleLabel, "Rot X", "Rot Y", "Rot Z"};
@@ -629,11 +655,13 @@ public class ClickGuiScreen extends Screen {
         int panelX = layout.panelX;
         int panelY = layout.panelY;
 
+        // 1. Dock
         int dockX = (this.width - DOCK_WIDTH) / 2;
         int dockY = panelY + PANEL_HEIGHT + 10;
         if (button == InputConstants.MOUSE_BUTTON_LEFT
                 && mouseX >= dockX && mouseX <= dockX + DOCK_WIDTH
                 && mouseY >= dockY && mouseY <= dockY + DOCK_HEIGHT) {
+            searchFocused = false;
             Module.Category[] cats = Module.Category.values();
             for (int i = 0; i < 4; i++) {
                 int bx = dockX + DOCK_PADDING + i * (DOCK_BUTTON_SIZE + DOCK_GAP);
@@ -643,7 +671,6 @@ public class ClickGuiScreen extends Screen {
                     if (i < 3) {
                         activeCategory = cats[i];
                         searchQuery = "";
-                        searchFocused = false;
                         scrollY = 0;
                     } else {
                         themeIndex = (themeIndex + 1) % ACCENT_COLORS.length;
@@ -654,17 +681,29 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
 
+        // 2. Шапка
         if (mouseY >= panelY && mouseY <= panelY + HEADER_HEIGHT
                 && mouseX >= panelX && mouseX <= panelX + PANEL_WIDTH) {
             int rightX = panelX + PANEL_WIDTH - 16;
 
+            // Кнопка поиска
             int searchX = rightX - 54;
-            if (button == InputConstants.MOUSE_BUTTON_LEFT
-                    && mouseX >= searchX - 6 && mouseX <= searchX + 20) {
-                searchFocused = !searchFocused;
+            boolean clickedSearchIcon = button == InputConstants.MOUSE_BUTTON_LEFT
+                    && mouseX >= searchX - 8 && mouseX <= searchX + 22;
+
+            // Поле поиска, если уже активно
+            boolean clickedSearchBox = button == InputConstants.MOUSE_BUTTON_LEFT
+                    && (searchFocused || !searchQuery.isEmpty())
+                    && mouseX >= panelX + 44 && mouseX <= panelX + 44 + 200
+                    && mouseY >= panelY + 8 && mouseY <= panelY + 38;
+
+            if (clickedSearchIcon || clickedSearchBox) {
+                searchFocused = !searchFocused || searchQuery.isEmpty() ? true : searchFocused;
+                searchFocused = true;
                 return true;
             }
 
+            // Кнопка темы
             int themeX = rightX - 88;
             if (button == InputConstants.MOUSE_BUTTON_LEFT
                     && mouseX >= themeX - 6 && mouseX <= themeX + 20) {
@@ -672,6 +711,7 @@ public class ClickGuiScreen extends Screen {
                 return true;
             }
 
+            // Вкладки (если поиск не активен)
             if (button == InputConstants.MOUSE_BUTTON_LEFT && !searchFocused && searchQuery.isEmpty()) {
                 int tabX = panelX + 44;
                 for (Module.Category cat : Module.Category.values()) {
@@ -685,17 +725,31 @@ public class ClickGuiScreen extends Screen {
                     tabX += tw + 22;
                 }
             }
+
+            searchFocused = false;
             return super.mouseClicked(event, doubleClick);
         }
 
+        // Клик вне окна снимает фокус поиска
+        if (mouseX < layout.panelX || mouseX > layout.panelX + PANEL_WIDTH
+                || mouseY < layout.panelY || mouseY > layout.panelY + PANEL_HEIGHT) {
+            searchFocused = false;
+            return super.mouseClicked(event, doubleClick);
+        }
+
+        // 3. Область контента
         if (mouseX < layout.contentLeft - 2 || mouseX > layout.contentRight + 2
                 || mouseY < layout.contentTop - 2 || mouseY > layout.contentBottom + 2) {
+            searchFocused = false;
             return super.mouseClicked(event, doubleClick);
         }
 
+        searchFocused = false;
+
+        // 3.1 Вкладки Main Hand / Off Hand у раскрытого ViewModel
         for (CardLayout card : layout.cards) {
             if (!card.expanded) continue;
-            if (card.module instanceof ViewModel vm) {
+            if (card.module instanceof ViewModel) {
                 int dropdownX = card.x + 4;
                 int dropdownY = card.y + card.height;
                 int dropdownW = card.width - 8;
@@ -714,6 +768,7 @@ public class ClickGuiScreen extends Screen {
             }
         }
 
+        // 3.2 Слайдеры
         for (SliderRowLayout sl : layout.sliders) {
             if (button == InputConstants.MOUSE_BUTTON_LEFT
                     && mouseX >= sl.sliderX && mouseX <= sl.sliderX + sl.sliderWidth
@@ -724,6 +779,7 @@ public class ClickGuiScreen extends Screen {
             }
         }
 
+        // 3.3 Карточки модулей
         for (CardLayout card : layout.cards) {
             if (mouseX >= card.x && mouseX <= card.x + card.width
                     && mouseY >= card.y && mouseY <= card.y + card.height) {
@@ -783,13 +839,14 @@ public class ClickGuiScreen extends Screen {
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    // ✅ ИСПРАВЛЕНО: codepoint() возвращает int, без потери типов
     @Override
     public boolean charTyped(CharacterEvent event) {
         int codePoint = event.codepoint();
         if (codePoint >= 32 && codePoint != 127) {
-            searchFocused = true;
-            if (searchQuery.length() < 24) {
+            if (!searchFocused) {
+                searchFocused = true;
+            }
+            if (searchQuery.length() < 32) {
                 searchQuery += Character.toString(codePoint);
                 scrollY = 0;
             }
@@ -800,19 +857,33 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        int key = event.key();
+
         if (searchFocused || !searchQuery.isEmpty()) {
-            if (event.key() == InputConstants.KEY_BACKSPACE) {
+            if (key == InputConstants.KEY_BACKSPACE) {
                 if (!searchQuery.isEmpty()) {
                     searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
                     scrollY = 0;
                 }
                 return true;
             }
-            if (event.key() == InputConstants.KEY_RETURN) {
+            if (key == InputConstants.KEY_RETURN) {
                 searchFocused = false;
                 return true;
             }
+            if (key == InputConstants.KEY_ESCAPE) {
+                if (!searchQuery.isEmpty()) {
+                    searchQuery = "";
+                    searchFocused = false;
+                    scrollY = 0;
+                    return true;
+                }
+                searchFocused = false;
+                // Если строка уже пуста — закрываем меню штатно
+                return super.keyPressed(event);
+            }
         }
+
         return super.keyPressed(event);
     }
 

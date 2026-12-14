@@ -67,6 +67,7 @@ public class FirstPersonHandsAndItemsRendererMixin {
         if (ry != 0.0f) poseStack.rotateDegrees(Axis.YP, ry);
         if (rz != 0.0f) poseStack.rotateDegrees(Axis.ZP, rz);
 
+        // Применяем независимый масштаб для правой/левой руки
         poseStack.scale(sc, sc, sc);
     }
 

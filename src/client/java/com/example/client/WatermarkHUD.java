@@ -39,7 +39,7 @@ public class WatermarkHUD extends Module {
         String server = getServerLabel(mc);
         String tps = "20 tick/s";
 
-        int w1 = 28;
+        int w1 = 26;
         w1 += FontHelper.textWidth(mc.font, nick) + 8;
         w1 += 12 + FontHelper.textWidth(mc.font, fps) + 8;
         w1 += 1 + 8;

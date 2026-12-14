@@ -6,7 +6,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.ItemInHandRenderer;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.SubmitNodeCollector; // ✅ Правильный пакет
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -26,18 +26,13 @@ public class ItemInHandRendererMixin {
             return;
         }
 
-        // Применяем трансформации
         poseStack.pushPose();
-
-        // Смещение
         poseStack.translate(vm.offsetX, vm.offsetY, vm.offsetZ);
 
-        // Повороты (26.3: rotateDegrees вместо mulPose)
         if (vm.rotX != 0.0f) poseStack.rotateDegrees(Axis.XP, vm.rotX);
         if (vm.rotY != 0.0f) poseStack.rotateDegrees(Axis.YP, vm.rotY);
         if (vm.rotZ != 0.0f) poseStack.rotateDegrees(Axis.ZP, vm.rotZ);
 
-        // Масштаб
         poseStack.scale(vm.scale, vm.scale, vm.scale);
     }
 

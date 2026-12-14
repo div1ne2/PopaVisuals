@@ -57,8 +57,8 @@ public class ExampleModClient implements ClientModInitializer {
                     !HudDragManager.onMouseReleased()
             );
 
-            // Все параметры без явных типов — компилятор выведет их из сигнатуры afterRender
-            ScreenEvents.afterRender(screen).register((s, graphics, mouseX, mouseY, tickDelta) -> {
+            // ✅ В 26.3 метод называется afterExtract, а не afterRender
+            ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, tickDelta) -> {
                 HudDragManager.renderAllHudWidgets(graphics, mouseX, mouseY);
             });
         });

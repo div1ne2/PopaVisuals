@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.resources.Identifier;
 
@@ -42,11 +43,9 @@ public class ExampleModClient implements ClientModInitializer {
             ModuleManager.onTick();
         });
 
-        // Регистрируем события для каждого ChatScreen при его инициализации
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (!(screen instanceof ChatScreen)) return;
 
-            // Разрешаем перетаскивание HUD-виджетов
             ScreenMouseEvents.allowMouseClick(screen).register((s, event) ->
                     !HudDragManager.onMouseClicked(event.x(), event.y(), event.button())
             );
@@ -59,8 +58,8 @@ public class ExampleModClient implements ClientModInitializer {
                     !HudDragManager.onMouseReleased()
             );
 
-            // Рендерим HUD-виджеты поверх чата (используя экземпляр screen)
-            ScreenEvents.afterRender(screen).register((s, graphics, mouseX, mouseY, tickDelta) -> {
+            // Рендерим HUD-виджеты поверх чата
+            ScreenEvents.afterRender(screen).register((s, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) -> {
                 HudDragManager.renderAllHudWidgets(graphics, mouseX, mouseY);
             });
         });
@@ -69,7 +68,6 @@ public class ExampleModClient implements ClientModInitializer {
                 VanillaHudElements.HOTBAR,
                 Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
                 (graphics, deltaTracker) -> {
-                    // В ClickGUI HUD рисует сам ClickGuiScreen; в ChatScreen — через ScreenEvents.afterRender
                     if (MC.gui.screen() instanceof ClickGuiScreen
                             || MC.gui.screen() instanceof ChatScreen) {
                         return;

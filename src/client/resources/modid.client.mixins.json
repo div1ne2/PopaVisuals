@@ -4,7 +4,7 @@
   "package": "com.example.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "ItemInHandRendererMixin"
+    "FirstPersonHandsAndItemsRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

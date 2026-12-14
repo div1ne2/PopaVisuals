@@ -10,7 +10,7 @@ public class CoordsHUD extends Module {
     private int y = -1;
     private boolean customPos = false;
 
-    private static final int WIDTH = 108;
+    private static final int WIDTH = 112;
     private static final int HEIGHT = 36;
 
     private static final int CARD_BG     = 0xCC16181D;

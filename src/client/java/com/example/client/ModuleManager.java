@@ -11,7 +11,8 @@ public class ModuleManager {
         MODULES.add(new JumpCircles());
         MODULES.add(new Trails());
         MODULES.add(new TargetESP());
-        MODULES.add(new TargetHUD()); // <-- Добавили новый модуль
+        MODULES.add(new TargetHUD());
+        MODULES.add(new ViewModel()); // <-- Добавлено
         MODULES.add(new WatermarkHUD());
     }
 

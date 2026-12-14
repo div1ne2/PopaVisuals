@@ -32,10 +32,10 @@ public class ItemInHandRendererMixin {
         // Смещение
         poseStack.translate(vm.offsetX, vm.offsetY, vm.offsetZ);
 
-        // Повороты
-        if (vm.rotX != 0.0f) poseStack.mulPose(Axis.XP.rotationDegrees(vm.rotX));
-        if (vm.rotY != 0.0f) poseStack.mulPose(Axis.YP.rotationDegrees(vm.rotY));
-        if (vm.rotZ != 0.0f) poseStack.mulPose(Axis.ZP.rotationDegrees(vm.rotZ));
+        // Повороты (26.3: rotateDegrees вместо mulPose)
+        if (vm.rotX != 0.0f) poseStack.rotateDegrees(Axis.XP, vm.rotX);
+        if (vm.rotY != 0.0f) poseStack.rotateDegrees(Axis.YP, vm.rotY);
+        if (vm.rotZ != 0.0f) poseStack.rotateDegrees(Axis.ZP, vm.rotZ);
 
         // Масштаб
         poseStack.scale(vm.scale, vm.scale, vm.scale);

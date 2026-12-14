@@ -7,11 +7,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 public class CoordsHUD extends Module {
 
     private int x = 6;
-    private int y = -1; // -1 означает авто-привязку к левому нижнему углу
+    private int y = -1;
     private boolean customPos = false;
 
-    private static final int WIDTH = 112;
-    private static final int HEIGHT = 38;
+    private static final int WIDTH = 108;
+    private static final int HEIGHT = 36;
 
     private static final int CARD_BG     = 0xCC16181D;
     private static final int CARD_BORDER = 0x22FFFFFF;
@@ -36,16 +36,11 @@ public class CoordsHUD extends Module {
 
         drawBorderedRoundedRect(g, x, y, WIDTH, HEIGHT, 7, CARD_BG, CARD_BORDER);
 
-        // Первая строка: иконка компаса + Position
         drawCompassIcon(g, x + 8, y + 7, ICON_CYAN);
-        g.text(mc.font, "Position", x + 20, y + 8, TEXT_MUTED, false);
+        FontHelper.drawText(g, mc.font, "Position", x + 20, y + 8, TEXT_MUTED, false);
 
-        // Вторая строка: координаты X / Y / Z
-        int bx = mc.player.getBlockX();
-        int by = mc.player.getBlockY();
-        int bz = mc.player.getBlockZ();
-        String coords = bx + " / " + by + " / " + bz;
-        g.text(mc.font, coords, x + 10, y + 22, TEXT_WHITE, false);
+        String coords = mc.player.getBlockX() + " / " + mc.player.getBlockY() + " / " + mc.player.getBlockZ();
+        FontHelper.drawText(g, mc.font, coords, x + 10, y + 21, TEXT_WHITE, false);
     }
 
     private void drawCompassIcon(GuiGraphicsExtractor g, int x, int y, int color) {
@@ -56,14 +51,12 @@ public class CoordsHUD extends Module {
         g.fill(x + 3, y + 3, x + 6, y + 6, color);
     }
 
-    @Override
-    public int getX() { return x; }
+    @Override public int getX() { return x; }
 
     @Override
     public int getY() {
         if (!customPos) {
-            Minecraft mc = Minecraft.getInstance();
-            return mc.getWindow().getGuiScaledHeight() - HEIGHT - 12;
+            return Minecraft.getInstance().getWindow().getGuiScaledHeight() - HEIGHT - 12;
         }
         return y;
     }
@@ -75,9 +68,6 @@ public class CoordsHUD extends Module {
         this.customPos = true;
     }
 
-    @Override
-    public int getWidth() { return WIDTH; }
-
-    @Override
-    public int getHeight() { return HEIGHT; }
+    @Override public int getWidth() { return WIDTH; }
+    @Override public int getHeight() { return HEIGHT; }
 }

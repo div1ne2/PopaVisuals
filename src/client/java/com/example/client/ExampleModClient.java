@@ -43,9 +43,12 @@ public class ExampleModClient implements ClientModInitializer {
                 VanillaHudElements.HOTBAR,
                 Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
                 (graphics, deltaTracker) -> {
+                    // Когда ClickGuiScreen открыт, HUD-виджеты рисует сам ClickGuiScreen (поверх затемнения, для перетаскивания)
+                    if (MC.gui.screen() instanceof ClickGuiScreen) {
+                        return;
+                    }
                     for (Module m : ModuleManager.MODULES) {
-                        boolean isPreview = MC.gui.screen() instanceof ClickGuiScreen && m instanceof TargetHUD;
-                        if (m.isEnabled() || isPreview) {
+                        if (m.isEnabled() && m.getCategory() == Module.Category.HUD) {
                             m.onRenderHud(graphics, deltaTracker);
                         }
                     }

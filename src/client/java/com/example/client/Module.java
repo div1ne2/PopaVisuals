@@ -2,6 +2,9 @@ package com.example.client;
 
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import org.joml.Matrix3x2fStack;
 
 public abstract class Module {
 
@@ -43,70 +46,43 @@ public abstract class Module {
         };
     }
 
-    public String getName() {
-        return name;
-    }
+    public String getName() { return name; }
+    public Category getCategory() { return category; }
+    public void setCategory(Category category) { this.category = category; }
 
-    public Category getCategory() {
-        return category;
-    }
+    public boolean isEnabled() { return enabled; }
+    public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public void toggle() { this.enabled = !this.enabled; }
 
-    public void setCategory(Category category) {
-        this.category = category;
-    }
+    public String getKeyBind() { return keyBind; }
+    public void setKeyBind(String keyBind) { this.keyBind = keyBind; }
 
-    public boolean isEnabled() {
-        return enabled;
-    }
+    public void onTick() {}
 
-    public void setEnabled(boolean enabled) {
-        this.enabled = enabled;
-    }
+    public void onRenderHud(GuiGraphicsExtractor graphics, DeltaTracker delta) {}
 
-    public void toggle() {
-        this.enabled = !this.enabled;
-    }
+    public int getX() { return 0; }
+    public int getY() { return 0; }
+    public void setPosition(int x, int y) {}
 
-    public String getKeyBind() {
-        return keyBind;
-    }
-
-    public void setKeyBind(String keyBind) {
-        this.keyBind = keyBind;
-    }
-
-    public void onTick() {
-    }
-
-    public void onRenderHud(GuiGraphicsExtractor graphics, DeltaTracker delta) {
-    }
-
-    // Для перетаскиваемых HUD-виджетов (по умолчанию 0 / false)
-    public int getX() {
-        return 0;
-    }
-
-    public int getY() {
-        return 0;
-    }
-
-    public void setPosition(int x, int y) {
-    }
-
-    public int getWidth() {
-        return 0;
-    }
-
-    public int getHeight() {
-        return 0;
-    }
+    public int getWidth() { return 0; }
+    public int getHeight() { return 0; }
 
     public boolean isHovered(int mouseX, int mouseY) {
         return mouseX >= getX() && mouseX <= getX() + getWidth()
                 && mouseY >= getY() && mouseY <= getY() + getHeight();
     }
 
-    // Утилиты отрисовки скруглённых прямоугольников
+    // Настоящая иконка предмета Minecraft в масштабе 0.75f
+    public static void drawItemIcon(GuiGraphicsExtractor g, Item item, float x, float y) {
+        Matrix3x2fStack pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(x, y);
+        pose.scale(0.75f, 0.75f);
+        g.renderItem(new ItemStack(item), 0, 0);
+        pose.popMatrix();
+    }
+
     public static void fillRoundedRect(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
         if (w <= 0 || h <= 0) return;
         r = Math.min(r, Math.min(w / 2, h / 2));

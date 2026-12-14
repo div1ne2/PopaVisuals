@@ -783,14 +783,14 @@ public class ClickGuiScreen extends Screen {
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    // ✅ ИСПРАВЛЕНО ПОД 26.3: CharacterEvent вместо (char, int)
+    // ✅ ИСПРАВЛЕНО: codepoint() возвращает int, без потери типов
     @Override
     public boolean charTyped(CharacterEvent event) {
-        char codePoint = event.codepoint();
+        int codePoint = event.codepoint();
         if (codePoint >= 32 && codePoint != 127) {
             searchFocused = true;
             if (searchQuery.length() < 24) {
-                searchQuery += codePoint;
+                searchQuery += Character.toString(codePoint);
                 scrollY = 0;
             }
             return true;
@@ -798,7 +798,6 @@ public class ClickGuiScreen extends Screen {
         return super.charTyped(event);
     }
 
-    // ✅ ИСПРАВЛЕНО ПОД 26.3: KeyEvent вместо (int, int, int)
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (searchFocused || !searchQuery.isEmpty()) {

@@ -3,7 +3,6 @@ package com.example.client;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.world.item.Items;
 
 public class CoordsHUD extends Module {
 
@@ -11,13 +10,14 @@ public class CoordsHUD extends Module {
     private int y = -1;
     private boolean customPos = false;
 
-    private static final int WIDTH = 112;
+    private static final int WIDTH = 114;
     private static final int HEIGHT = 36;
 
     private static final int CARD_BG     = 0xCC16181D;
     private static final int CARD_BORDER = 0x22FFFFFF;
     private static final int TEXT_WHITE  = 0xFFFFFFFF;
     private static final int TEXT_MUTED  = 0xFF8E93A6;
+    private static final int ICON_CYAN   = 0xFF38BDF8;
 
     public CoordsHUD() {
         super("CoordsHUD");
@@ -36,9 +36,8 @@ public class CoordsHUD extends Module {
 
         drawBorderedRoundedRect(g, x, y, WIDTH, HEIGHT, 7, CARD_BG, CARD_BORDER);
 
-        // Иконка компаса
-        drawItemIcon(g, Items.COMPASS, x + 6, y + 4);
-        FontHelper.drawText(g, mc.font, "Position", x + 21, y + 7, TEXT_MUTED, false);
+        drawIconCompass(g, x + 5, y + 4, ICON_CYAN);
+        FontHelper.drawText(g, mc.font, "Position", x + 20, y + 7, TEXT_MUTED, false);
 
         String coords = mc.player.getBlockX() + " / " + mc.player.getBlockY() + " / " + mc.player.getBlockZ();
         FontHelper.drawText(g, mc.font, coords, x + 10, y + 21, TEXT_WHITE, false);

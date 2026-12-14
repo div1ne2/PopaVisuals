@@ -23,7 +23,13 @@ public class ClickGuiScreen extends Screen {
     private static final int TOGGLE_OFF      = 0xFF222222;
     private static final int SEPARATOR       = 0x15FFFFFF;
 
-    private Module draggingModule = null;
+    private static final int SLIDER_HEIGHT = 14;
+    private static final int SLIDER_BG = 0xFF333333;
+    private static final int SLIDER_FILL = 0xFF2196F3;
+
+    // Для перетаскивания слайдеров ViewModel
+    private ViewModel draggingViewModel = null;
+    private int draggingSliderIndex = -1;
 
     public ClickGuiScreen() {
         super(Component.literal("PopaVisuals"));
@@ -33,32 +39,79 @@ public class ClickGuiScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         List<Module> modules = ModuleManager.MODULES;
         
-        int rows = (int) Math.ceil(modules.size() / 2.0);
-        int panelHeight = rows * ROW_HEIGHT + 50; 
+        // Высчитываем высоту панели с учётом слайдеров
+        int totalHeight = 50;
+        for (Module m : modules) {
+            totalHeight += ROW_HEIGHT;
+            if (m instanceof ViewModel && m.isEnabled()) {
+                totalHeight += 7 * SLIDER_HEIGHT; // 7 слайдеров
+            }
+        }
 
         graphics.fill(0, 0, this.width, this.height, 0x88000000);
         int left = (this.width - PANEL_WIDTH) / 2;
-        int top  = (this.height - panelHeight) / 2;
+        int top  = (this.height - totalHeight) / 2;
 
-        drawPanelBackground(graphics, left, top, PANEL_WIDTH, panelHeight);
+        drawPanelBackground(graphics, left, top, PANEL_WIDTH, totalHeight);
 
         graphics.text(this.font, "PopaVisuals", left + 16, top + 14, 0xFFFFFFFF, true);
         graphics.fill(left + 16, top + 30, left + PANEL_WIDTH - 16, top + 31, SEPARATOR);
 
-        int startY = top + 40;
+        int currentY = top + 40;
+        int col = 0;
+        int row = 0;
 
-        for (int i = 0; i < modules.size(); i++) {
-            Module m = modules.get(i);
-            int col = i % 2;
-            int row = i / 2;
-            
+        for (Module m : modules) {
             int rowX = left + PADDING + (col * (COLUMN_WIDTH + PADDING));
-            int rowY = startY + (row * ROW_HEIGHT);
+            int rowY = currentY;
 
             drawModuleRow(graphics, rowX, rowY, m, mouseX, mouseY);
+
+            currentY += ROW_HEIGHT;
+
+            // Если это ViewModel и он включён, рисуем слайдеры
+            if (m instanceof ViewModel vm && vm.isEnabled()) {
+                drawViewModelSliders(graphics, left + PADDING, currentY, vm, mouseX, mouseY);
+                currentY += 7 * SLIDER_HEIGHT;
+            }
+
+            col++;
+            if (col >= 2) {
+                col = 0;
+                row++;
+            }
         }
 
-        graphics.text(this.font, "Right Shift / ESC to close", left + 16, top + panelHeight - 16, 0xFF555555, false);
+        graphics.text(this.font, "Right Shift / ESC to close", left + 16, top + totalHeight - 16, 0xFF555555, false);
+    }
+
+    private void drawViewModelSliders(GuiGraphicsExtractor g, int x, int y, ViewModel vm, int mouseX, int mouseY) {
+        String[] labels = {"Offset X", "Offset Y", "Offset Z", "Scale", "Rot X", "Rot Y", "Rot Z"};
+        float[] values = {vm.offsetX, vm.offsetY, vm.offsetZ, vm.scale, vm.rotX, vm.rotY, vm.rotZ};
+        float[] mins = {-2.0f, -2.0f, -2.0f, 0.1f, -180.0f, -180.0f, -180.0f};
+        float[] maxs = {2.0f, 2.0f, 2.0f, 3.0f, 180.0f, 180.0f, 180.0f};
+
+        for (int i = 0; i < 7; i++) {
+            int sliderY = y + (i * SLIDER_HEIGHT);
+            int sliderX = x + 10;
+            int sliderW = PANEL_WIDTH - 40;
+
+            // Фон слайдера
+            g.fill(sliderX, sliderY + 2, sliderX + sliderW, sliderY + 2 + 4, SLIDER_BG);
+
+            // Заполнение
+            float percent = (values[i] - mins[i]) / (maxs[i] - mins[i]);
+            int fillW = (int) (sliderW * percent);
+            g.fill(sliderX, sliderY + 2, sliderX + fillW, sliderY + 2 + 4, SLIDER_FILL);
+
+            // Ручка
+            g.fill(sliderX + fillW - 2, sliderY, sliderX + fillW + 2, sliderY + 8, 0xFFFFFFFF);
+
+            // Текст
+            g.text(this.font, labels[i], sliderX, sliderY - 8, 0xFFAAAAAA, false);
+            String valStr = String.format("%.2f", values[i]);
+            g.text(this.font, valStr, sliderX + sliderW + 4, sliderY - 8, 0xFFAAAAAA, false);
+        }
     }
 
     private void drawModuleRow(GuiGraphicsExtractor g, int x, int y, Module m, int mouseX, int mouseY) {
@@ -99,59 +152,120 @@ public class ClickGuiScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-            
-            // 1. Проверяем, не кликнули ли мы по TargetHUD для перетаскивания
-            TargetHUD targetHud = (TargetHUD) ModuleManager.MODULES.stream()
-                    .filter(m -> m instanceof TargetHUD).findFirst().orElse(null);
-            
-            if (targetHud != null) {
-                if (event.x() >= targetHud.x && event.x() <= targetHud.x + TargetHUD.WIDTH &&
-                    event.y() >= targetHud.y && event.y() <= targetHud.y + TargetHUD.HEIGHT) {
-                    draggingModule = targetHud;
-                    return true;
+            // Проверяем клики по слайдерам ViewModel
+            List<Module> modules = ModuleManager.MODULES;
+            int totalHeight = 50;
+            for (Module m : modules) {
+                totalHeight += ROW_HEIGHT;
+                if (m instanceof ViewModel && m.isEnabled()) {
+                    totalHeight += 7 * SLIDER_HEIGHT;
                 }
             }
-
-            // 2. Проверяем клики по модулям в меню
-            List<Module> modules = ModuleManager.MODULES;
-            int rows = (int) Math.ceil(modules.size() / 2.0);
-            int panelHeight = rows * ROW_HEIGHT + 50;
             int left = (this.width - PANEL_WIDTH) / 2;
-            int top  = (this.height - panelHeight) / 2;
-            int startY = top + 40;
+            int top = (this.height - totalHeight) / 2;
 
+            int currentY = top + 40;
+            int col = 0;
+
+            for (Module m : modules) {
+                if (m instanceof ViewModel vm && vm.isEnabled()) {
+                    for (int i = 0; i < 7; i++) {
+                        int sliderY = currentY + (i * SLIDER_HEIGHT);
+                        int sliderX = left + PADDING + 10;
+                        int sliderW = PANEL_WIDTH - 40;
+                        if (event.x() >= sliderX && event.x() <= sliderX + sliderW &&
+                            event.y() >= sliderY && event.y() <= sliderY + 8) {
+                            draggingViewModel = vm;
+                            draggingSliderIndex = i;
+                            updateSlider(vm, i, event.x(), sliderX, sliderW);
+                            return true;
+                        }
+                    }
+                }
+                currentY += ROW_HEIGHT;
+                if (m instanceof ViewModel && m.isEnabled()) {
+                    currentY += 7 * SLIDER_HEIGHT;
+                }
+                col++;
+                if (col >= 2) col = 0;
+            }
+
+            // Проверяем клики по модулям
+            currentY = top + 40;
+            col = 0;
             for (int i = 0; i < modules.size(); i++) {
                 Module m = modules.get(i);
-                int col = i % 2;
-                int row = i / 2;
-                
                 int rowX = left + PADDING + (col * (COLUMN_WIDTH + PADDING));
-                int rowY = startY + (row * ROW_HEIGHT);
+                int rowY = currentY;
 
-                if (event.x() >= rowX && event.x() <= rowX + COLUMN_WIDTH
-                        && event.y() >= rowY && event.y() <= rowY + ROW_HEIGHT - 4) {
+                if (event.x() >= rowX && event.x() <= rowX + COLUMN_WIDTH &&
+                    event.y() >= rowY && event.y() <= rowY + ROW_HEIGHT - 4) {
                     m.toggle();
                     return true;
                 }
+
+                currentY += ROW_HEIGHT;
+                if (m instanceof ViewModel && m.isEnabled()) {
+                    currentY += 7 * SLIDER_HEIGHT;
+                }
+                col++;
+                if (col >= 2) {
+                    col = 0;
+                }
             }
         }
-        return false; 
+        return false;
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (draggingModule instanceof TargetHUD targetHud) {
-            // Двигаем карточку за курсором мыши
-            targetHud.x = (float) event.x() - TargetHUD.WIDTH / 2f;
-            targetHud.y = (float) event.y() - TargetHUD.HEIGHT / 2f;
-            return true;
+        if (draggingViewModel != null && draggingSliderIndex != -1) {
+            int totalHeight = 50;
+            for (Module m : ModuleManager.MODULES) {
+                totalHeight += ROW_HEIGHT;
+                if (m instanceof ViewModel && m.isEnabled()) {
+                    totalHeight += 7 * SLIDER_HEIGHT;
+                }
+            }
+            int left = (this.width - PANEL_WIDTH) / 2;
+            int top = (this.height - totalHeight) / 2;
+
+            int currentY = top + 40;
+            for (Module m : ModuleManager.MODULES) {
+                if (m == draggingViewModel) {
+                    int sliderX = left + PADDING + 10;
+                    int sliderW = PANEL_WIDTH - 40;
+                    updateSlider(draggingViewModel, draggingSliderIndex, event.x(), sliderX, sliderW);
+                    return true;
+                }
+                currentY += ROW_HEIGHT;
+                if (m instanceof ViewModel && m.isEnabled()) {
+                    currentY += 7 * SLIDER_HEIGHT;
+                }
+            }
         }
         return super.mouseDragged(event, dragX, dragY);
     }
 
+    private void updateSlider(ViewModel vm, int index, double mouseX, int sliderX, int sliderW) {
+        float percent = (float) (mouseX - sliderX) / sliderW;
+        percent = Math.max(0.0f, Math.min(1.0f, percent));
+
+        switch (index) {
+            case 0 -> vm.offsetX = -2.0f + percent * 4.0f;
+            case 1 -> vm.offsetY = -2.0f + percent * 4.0f;
+            case 2 -> vm.offsetZ = -2.0f + percent * 4.0f;
+            case 3 -> vm.scale = 0.1f + percent * 2.9f;
+            case 4 -> vm.rotX = -180.0f + percent * 360.0f;
+            case 5 -> vm.rotY = -180.0f + percent * 360.0f;
+            case 6 -> vm.rotZ = -180.0f + percent * 360.0f;
+        }
+    }
+
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        draggingModule = null;
+        draggingViewModel = null;
+        draggingSliderIndex = -1;
         return super.mouseReleased(event);
     }
 

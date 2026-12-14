@@ -3,22 +3,35 @@ package com.example.client;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
+
+import java.util.Locale;
 
 public class TargetHUD extends Module {
-    // Позиция на экране (можно двигать мышкой)
-    public float x = 150, y = 150;
-    
-    // Размеры карточки
-    public static final int WIDTH = 140;
-    public static final int HEIGHT = 40;
+
+    private int x = 160;
+    private int y = 120;
+
+    public static final int WIDTH = 150;
+    public static final int HEIGHT = 44;
+
+    private static final int CARD_BG     = 0xCC16181D;
+    private static final int CARD_BORDER = 0x22FFFFFF;
+    private static final int AVATAR_BG   = 0xFF262B38;
+    private static final int TEXT_WHITE  = 0xFFFFFFFF;
+    private static final int TEXT_MUTED  = 0xFF9AA0B4;
+    private static final int BAR_TRACK   = 0xFF222634;
+    private static final int COLOR_START = 0xFF7B4DFF; // фиолетовый
+    private static final int COLOR_END   = 0xFF38BDF8; // голубой
 
     private LivingEntity target;
-    private float displayHealth = 0;
+    private float displayHealth = 0.0f;
 
     public TargetHUD() {
         super("TargetHUD");
+        setEnabled(true);
     }
 
     @Override
@@ -26,99 +39,130 @@ public class TargetHUD extends Module {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
 
-        // Проверяем, на кого мы смотрим
-        if (mc.crosshairPickEntity instanceof LivingEntity living && living != mc.player) {
-            target = living;
-        } 
-        // Или кого мы только что ударили (в 1.20+ есть метод getLastHurtMob)
-        else if (mc.player.getLastHurtMob() instanceof LivingEntity living && living != mc.player) {
-            target = living;
+        boolean isPreview = mc.gui.screen() instanceof ClickGuiScreen
+                || mc.gui.screen() instanceof ChatScreen;
+
+        if (isPreview) {
+            target = mc.player;
+            displayHealth = mc.player.getHealth();
+            return;
         }
 
-        // Сбрасываем цель, если она мертва или далеко
-        if (target != null && (!target.isAlive() || target.isRemoved() || mc.player.distanceTo(target) > 15)) {
+        LivingEntity found = null;
+        if (mc.crosshairPickEntity instanceof LivingEntity living && living != mc.player) {
+            found = living;
+        } else if (mc.player.getLastHurtMob() instanceof LivingEntity living && living != mc.player) {
+            found = living;
+        }
+
+        if (found != null && found.isAlive() && !found.isRemoved() && mc.player.distanceTo(found) <= 15.0f) {
+            target = found;
+        } else if (target != null && (!target.isAlive() || target.isRemoved()
+                || mc.player.distanceTo(target) > 15.0f)) {
             target = null;
         }
 
-        // Плавная анимация полоски здоровья
         if (target != null) {
-            float targetHealth = target.getHealth();
-            displayHealth += (targetHealth - displayHealth) * 0.15f;
+            displayHealth += (target.getHealth() - displayHealth) * 0.15f;
         }
     }
 
     @Override
-    public void onRenderHud(GuiGraphicsExtractor graphics, DeltaTracker delta) {
+    public void onRenderHud(GuiGraphicsExtractor g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
 
-        LivingEntity renderTarget = target;
-        boolean isPreview = mc.gui.screen() instanceof ClickGuiScreen;
+        boolean isPreview = mc.gui.screen() instanceof ClickGuiScreen
+                || mc.gui.screen() instanceof ChatScreen;
 
-        // В режиме предпросмотра (когда открыто меню) показываем на самого игрока
-        if (isPreview) {
-            renderTarget = mc.player;
-            displayHealth = mc.player.getHealth(); 
-        }
-
+        LivingEntity renderTarget = isPreview ? mc.player : target;
         if (renderTarget == null) return;
 
-        int ix = (int) x;
-        int iy = (int) y;
+        if (isPreview) {
+            displayHealth = renderTarget.getHealth();
+        }
 
-        // 1. Glassmorphism Фон
-        int bgColor = 0xAA111111;
-        int borderColor = 0x33FFFFFF;
-        
-        graphics.fill(ix, iy, ix + WIDTH, iy + HEIGHT, bgColor);
-        
-        // Рамка
-        graphics.fill(ix, iy, ix + WIDTH, iy + 1, borderColor);
-        graphics.fill(ix, iy + HEIGHT - 1, ix + WIDTH, iy + HEIGHT, borderColor);
-        graphics.fill(ix, iy, ix + 1, iy + HEIGHT, borderColor);
-        graphics.fill(ix + WIDTH - 1, iy, ix + WIDTH, iy + HEIGHT, borderColor);
+        drawBorderedRoundedRect(g, x, y, WIDTH, HEIGHT, 8, CARD_BG, CARD_BORDER);
 
-        // 2. Имя цели
+        // Аватар / бейдж слева
+        int avatarX = x + 8;
+        int avatarY = y + 10;
+        fillRoundedRect(g, avatarX, avatarY, 24, 24, 6, AVATAR_BG);
+
         String name = renderTarget.getName().getString();
-        graphics.text(mc.font, name, ix + 6, iy + 6, 0xFFFFFFFF, true);
+        String initial = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(Locale.ROOT);
+        FontHelper.drawCentered(g, mc.font, initial, avatarX + 12, avatarY + 7, 0xFF38BDF8, false);
 
-        // 3. Текст HP и дистанции
+        // Имя цели
+        int infoX = x + 38;
+        FontHelper.drawText(g, mc.font, name, infoX, y + 7, TEXT_WHITE, false);
+
+        // Дистанция
+        float dist = renderTarget == mc.player ? 0.0f : mc.player.distanceTo(renderTarget);
+        String distStr = String.format(Locale.ROOT, "%.1f m", dist);
+        int distW = FontHelper.textWidth(mc.font, distStr);
+        FontHelper.drawText(g, mc.font, distStr, x + WIDTH - 8 - distW, y + 7, TEXT_MUTED, false);
+
+        // Число HP справа над полоской
         float hp = renderTarget.getHealth();
-        String hpText = String.format("%.1f HP", hp);
-        graphics.text(mc.font, hpText, ix + 6, iy + 18, 0xFFAAAAAA, true);
+        String hpStr = String.format(Locale.ROOT, "%.1f HP", hp);
+        int hpW = FontHelper.textWidth(mc.font, hpStr);
+        FontHelper.drawText(g, mc.font, hpStr, x + WIDTH - 8 - hpW, y + 17, 0xFFD0D4E2, false);
 
-        float dist = mc.player.distanceTo(renderTarget);
-        String distText = String.format("%.1f m", dist);
-        graphics.text(mc.font, distText, ix + WIDTH - mc.font.width(distText) - 6, iy + 18, 0xFFAAAAAA, true);
+        // Полоска здоровья с неоновым фиолетово-голубым градиентом
+        int barX = infoX;
+        int barY = y + 30;
+        int barW = WIDTH - 46;
+        int barH = 6;
 
-        // 4. Полоска здоровья с неоновым градиентом
-        int barX = ix + 6;
-        int barY = iy + 32;
-        int barWidth = WIDTH - 12;
-        int barHeight = 4;
+        fillRoundedRect(g, barX, barY, barW, barH, 3, BAR_TRACK);
 
-        // Фон полоски
-        graphics.fill(barX, barY, barX + barWidth, barY + barHeight, 0xFF222222);
+        float maxHp = Math.max(1.0f, renderTarget.getMaxHealth());
+        float pct = Math.max(0.0f, Math.min(1.0f, displayHealth / maxHp));
+        int fillW = Math.max(0, (int) (barW * pct));
 
-        // Заполненная часть
-        float maxHealth = renderTarget.getMaxHealth();
-        float hpPercent = Math.min(1.0f, Math.max(0.0f, displayHealth / maxHealth));
-        int currentBarWidth = (int) (barWidth * hpPercent);
-
-        if (currentBarWidth > 0) {
-            // Неоновый цвет: меняется от красного к желтому, затем к зеленому
-            int healthColor;
-            if (hpPercent > 0.5f) {
-                healthColor = 0xFF00FF88; // Неоново-зеленый
-            } else if (hpPercent > 0.2f) {
-                healthColor = 0xFFFFAA00; // Оранжевый
-            } else {
-                healthColor = 0xFFFF0000; // Красный
-            }
-            
-            graphics.fill(barX, barY, barX + currentBarWidth, barY + barHeight, healthColor);
-            // Блик для объема
-            graphics.fill(barX, barY, barX + currentBarWidth, barY + 1, 0x88FFFFFF);
+        if (fillW > 0) {
+            drawGradientRoundedBar(g, barX, barY, fillW, barH, 3, COLOR_START, COLOR_END);
         }
     }
+
+    private void drawGradientRoundedBar(GuiGraphicsExtractor g, int x, int y, int w, int h,
+                                        int radius, int colorStart, int colorEnd) {
+        if (w <= 0) return;
+        int fixedW = Math.min(w, (int) ((WIDTH - 46) * 1.0f));
+        int r = Math.min(radius, Math.min(h / 2, fixedW / 2));
+
+        for (int i = 0; i < fixedW; i++) {
+            float t = fixedW <= 1 ? 0.0f : (float) i / (fixedW - 1);
+            int color = lerpColor(colorStart, colorEnd, t);
+
+            int inset = 0;
+            if (i < r) {
+                double dy = r - 0.5 - i;
+                inset = (int) Math.round(r - Math.sqrt(Math.max(0.0, r * r - dy * dy)));
+            } else if (i >= fixedW - r) {
+                double dy = r - 0.5 - (fixedW - 1 - i);
+                inset = (int) Math.round(r - Math.sqrt(Math.max(0.0, r * r - dy * dy)));
+            }
+            g.fill(x + i, y + inset, x + i + 1, y + h - inset, color);
+        }
+    }
+
+    private static int lerpColor(int c1, int c2, float t) {
+        int a1 = (c1 >>> 24) & 0xFF, r1 = (c1 >>> 16) & 0xFF, g1 = (c1 >>> 8) & 0xFF, b1 = c1 & 0xFF;
+        int a2 = (c2 >>> 24) & 0xFF, r2 = (c2 >>> 16) & 0xFF, g2 = (c2 >>> 8) & 0xFF, b2 = c2 & 0xFF;
+
+        int a = (int) (a1 + (a2 - a1) * t);
+        int r = (int) (r1 + (r2 - r1) * t);
+        int gg = (int) (g1 + (g2 - g1) * t);
+        int b = (int) (b1 + (b2 - b1) * t);
+
+        return (a << 24) | (r << 16) | (gg << 8) | b;
+    }
+
+    @Override public int getX() { return x; }
+    @Override public int getY() { return y; }
+    @Override public void setPosition(int x, int y) { this.x = x; this.y = y; }
+    @Override public int getWidth() { return WIDTH; }
+    @Override public int getHeight() { return HEIGHT; }
 }

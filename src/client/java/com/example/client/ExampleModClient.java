@@ -6,6 +6,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -40,11 +42,33 @@ public class ExampleModClient implements ClientModInitializer {
             ModuleManager.onTick();
         });
 
+        // Регистрируем события для каждого ChatScreen при его инициализации
+        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            if (!(screen instanceof ChatScreen)) return;
+
+            ScreenMouseEvents.allowMouseClick(screen).register((s, event) ->
+                    !HudDragManager.onMouseClicked(event.x(), event.y(), event.button())
+            );
+
+            ScreenMouseEvents.allowMouseDrag(screen).register((s, event, dragX, dragY) ->
+                    !HudDragManager.onMouseDragged(event.x(), event.y())
+            );
+
+            ScreenMouseEvents.allowMouseRelease(screen).register((s, event) ->
+                    !HudDragManager.onMouseReleased()
+            );
+        });
+
+        // Рендерим HUD-виджеты поверх чата, чтобы их можно было перетаскивать
+        ScreenEvents.afterRender(ChatScreen.class).register((screen, graphics, mouseX, mouseY, tickDelta) -> {
+            HudDragManager.renderAllHudWidgets(graphics, mouseX, mouseY);
+        });
+
         HudElementRegistry.attachElementAfter(
                 VanillaHudElements.HOTBAR,
                 Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
                 (graphics, deltaTracker) -> {
-                    // В ClickGUI и ChatScreen HUD-виджеты рисуются поверх этих экранов для перетаскивания
+                    // В ClickGUI HUD рисует сам ClickGuiScreen; в ChatScreen — через ScreenEvents.afterRender
                     if (MC.gui.screen() instanceof ClickGuiScreen
                             || MC.gui.screen() instanceof ChatScreen) {
                         return;

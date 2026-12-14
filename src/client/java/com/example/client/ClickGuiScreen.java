@@ -6,35 +6,86 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 public class ClickGuiScreen extends Screen {
 
-    private static final int PANEL_WIDTH = 400;
-    private static final int PANEL_HEIGHT = 360;
-    private static final int PADDING = 20;
-    private static final int ROW_HEIGHT = 32;
+    // Основные размеры окна и вёрстки
+    private static final int PANEL_WIDTH = 540;
+    private static final int PANEL_HEIGHT = 340;
+    private static final int PANEL_RADIUS = 14;
+    private static final int HEADER_HEIGHT = 44;
 
-    private static final int TAB_HEIGHT = 24;
-    private static final int SLIDER_ROW_HEIGHT = 28;
+    private static final int CONTENT_PADDING_X = 14;
+    private static final int CONTENT_PADDING_TOP = 10;
+    private static final int CONTENT_PADDING_BOTTOM = 10;
+    private static final int COLUMN_GAP = 12;
 
-    // Цвета
-    private static final int BG_COLOR      = 0xEE101010;
-    private static final int ROW_HOVER     = 0x18FFFFFF;
-    private static final int TEXT_ENABLED  = 0xFFFFFFFF;
-    private static final int TEXT_DISABLED = 0xFF666666;
-    private static final int TOGGLE_ON     = 0xFF8A2BE2;
-    private static final int TOGGLE_OFF    = 0xFF222222;
-    private static final int SEPARATOR     = 0x15FFFFFF;
+    private static final int CARD_HEIGHT = 34;
+    private static final int CARD_GAP = 8;
+    private static final int CARD_RADIUS = 8;
 
-    private static final int SLIDER_BG     = 0xFF333333;
-    private static final int SLIDER_FILL   = 0xFF2196F3;
-    private static final int SLIDER_THUMB  = 0xFFFFFFFF;
-    private static final int SLIDER_TEXT   = 0xFFCCCCCC;
-    private static final int TAB_BG_ACTIVE = 0xFF8A2BE2;
-    private static final int TAB_BG_IDLE   = 0xFF222222;
+    private static final int TAB_HEIGHT = 22;
+    private static final int SLIDER_ROW_HEIGHT = 26;
+
+    // Размеры нижнего Dock
+    private static final int DOCK_BUTTON_SIZE = 32;
+    private static final int DOCK_GAP = 6;
+    private static final int DOCK_PADDING = 6;
+    private static final int DOCK_WIDTH = DOCK_BUTTON_SIZE * 4 + DOCK_GAP * 3 + DOCK_PADDING * 2;
+    private static final int DOCK_HEIGHT = DOCK_BUTTON_SIZE + DOCK_PADDING * 2;
+    private static final int DOCK_RADIUS = 13;
+
+    // Цвета интерфейса
+    private static final int COLOR_PANEL_BG       = 0xEE13111A;
+    private static final int COLOR_PANEL_BORDER   = 0x22FFFFFF;
+    private static final int COLOR_HEADER_SEP     = 0x18FFFFFF;
+
+    private static final int COLOR_CARD_ACTIVE    = 0xFF1F1C2C;
+    private static final int COLOR_CARD_HOVER     = 0xFF272338;
+    private static final int COLOR_CARD_BORDER    = 0x28FFFFFF;
+    private static final int COLOR_CARD_DISABLED  = 0x00000000;
+    private static final int COLOR_CARD_DIS_HOVER = 0x12FFFFFF;
+
+    private static final int COLOR_SETTINGS_BG    = 0xFF171520;
+    private static final int COLOR_SETTINGS_BORD  = 0x18FFFFFF;
+
+    private static final int COLOR_TEXT_ACTIVE    = 0xFFFFFFFF;
+    private static final int COLOR_TEXT_DISABLED  = 0xFF8E8A9E;
+    private static final int COLOR_TEXT_MUTED     = 0xFF7A7688;
+    private static final int COLOR_TEXT_DIM       = 0xFF5E5A6E;
+
+    private static final int COLOR_TOGGLE_OFF_BG  = 0xFF262330;
+    private static final int COLOR_TOGGLE_OFF_DOT = 0xFF77738A;
+
+    private static final int COLOR_SLIDER_TRACK   = 0xFF2A2736;
+    private static final int COLOR_TAB_IDLE       = 0xFF201D2B;
+    private static final int COLOR_DOCK_BG        = 0xEE181522;
+    private static final int COLOR_DOCK_BORDER    = 0x22FFFFFF;
+
+    // Палитра акцентных тем
+    private static final int[] ACCENT_COLORS = {
+            0xFF7B4DFF, // Фиолетовый (по умолчанию)
+            0xFF3B82F6, // Синий
+            0xFF2DD4BF, // Мятный
+            0xFFEC4899  // Малиновый
+    };
+
+    // Внутренние структуры состояния и геометрии
+    private final Set<Module> expandedModules = new HashSet<>();
+    private Module.Category activeCategory = Module.Category.VISUALS;
+    private int themeIndex = 0;
+    private boolean offHandTab = false;
+    private double scrollY = 0.0;
+
+    private boolean searchFocused = false;
+    private String searchQuery = "";
+
+    private DraggingSlider draggingSlider = null;
 
     private static class DraggingSlider {
         final ViewModel module;
@@ -52,224 +103,729 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
-    private final Set<Module> expandedModules = new HashSet<>();
-    private DraggingSlider draggingSlider = null;
-    private boolean offHandTab = false;
-    private double scrollY = 0;
+    private static class SliderRowLayout {
+        final ViewModel module;
+        final boolean offHand;
+        final int index;
+        final int sliderX;
+        final int sliderY;
+        final int sliderWidth;
+        final int barY;
+        final int barHeight;
+
+        SliderRowLayout(ViewModel module, boolean offHand, int index,
+                        int sliderX, int sliderY, int sliderWidth, int barY, int barHeight) {
+            this.module = module;
+            this.offHand = offHand;
+            this.index = index;
+            this.sliderX = sliderX;
+            this.sliderY = sliderY;
+            this.sliderWidth = sliderWidth;
+            this.barY = barY;
+            this.barHeight = barHeight;
+        }
+    }
+
+    private static class CardLayout {
+        final Module module;
+        final int x;
+        final int y;
+        final int width;
+        final int height;
+        final boolean expanded;
+
+        CardLayout(Module module, int x, int y, int width, int height, boolean expanded) {
+            this.module = module;
+            this.x = x;
+            this.y = y;
+            this.width = width;
+            this.height = height;
+            this.expanded = expanded;
+        }
+    }
+
+    private static class LayoutSnapshot {
+        final int panelX;
+        final int panelY;
+        final int contentLeft;
+        final int contentRight;
+        final int contentTop;
+        final int contentBottom;
+        final List<CardLayout> cards = new ArrayList<>();
+        final List<SliderRowLayout> sliders = new ArrayList<>();
+        final int maxScroll;
+        final int clampedScroll;
+
+        LayoutSnapshot(int panelX, int panelY, int contentLeft, int contentRight,
+                       int contentTop, int contentBottom, int maxScroll, int clampedScroll) {
+            this.panelX = panelX;
+            this.panelY = panelY;
+            this.contentLeft = contentLeft;
+            this.contentRight = contentRight;
+            this.contentTop = contentTop;
+            this.contentBottom = contentBottom;
+            this.maxScroll = maxScroll;
+            this.clampedScroll = clampedScroll;
+        }
+    }
 
     public ClickGuiScreen() {
         super(Component.literal("PopaVisuals"));
     }
 
-    private int getModuleSettingsHeight(Module m) {
-        if (m instanceof ViewModel) {
-            return TAB_HEIGHT + 7 * SLIDER_ROW_HEIGHT + 10;
-        }
-        return 0;
+    private int accentColor() {
+        return ACCENT_COLORS[themeIndex % ACCENT_COLORS.length];
     }
 
-    private int getTotalContentHeight(List<Module> modules) {
-        int h = 0;
-        for (Module m : modules) {
-            h += ROW_HEIGHT;
+    private int accentBgSoft() {
+        int c = accentColor();
+        return (c & 0x00FFFFFF) | 0x33000000;
+    }
+
+    private LayoutSnapshot computeLayout() {
+        int panelX = (this.width - PANEL_WIDTH) / 2;
+        int panelY = (this.height - PANEL_HEIGHT) / 2 - 10;
+
+        int contentLeft = panelX + CONTENT_PADDING_X;
+        int contentRight = panelX + PANEL_WIDTH - CONTENT_PADDING_X;
+        int contentTop = panelY + HEADER_HEIGHT + CONTENT_PADDING_TOP;
+        int contentBottom = panelY + PANEL_HEIGHT - CONTENT_PADDING_BOTTOM;
+
+        int contentWidth = contentRight - contentLeft;
+        int columnWidth = (contentWidth - COLUMN_GAP) / 2;
+
+        List<Module> visibleModules = getFilteredModules();
+        int[] colY = {contentTop, contentTop};
+
+        int maxScrollTmp = 0;
+        int clampedScrollTmp = 0;
+
+        LayoutSnapshot snapshot = new LayoutSnapshot(
+                panelX, panelY, contentLeft, contentRight,
+                contentTop, contentBottom, 0, 0
+        );
+
+        // Временный расчёт высот колонок для корректного скролла
+        int[] measureY = {contentTop, contentTop};
+        for (int i = 0; i < visibleModules.size(); i++) {
+            Module m = visibleModules.get(i);
+            int col = i % 2;
+            measureY[col] += CARD_HEIGHT;
             if (expandedModules.contains(m)) {
-                h += getModuleSettingsHeight(m);
+                measureY[col] += getSettingsHeight(m);
+            }
+            measureY[col] += CARD_GAP;
+        }
+
+        int maxContentBottom = Math.max(measureY[0], measureY[1]) - CARD_GAP;
+        int visibleHeight = contentBottom - contentTop;
+        int maxScroll = Math.max(0, maxContentBottom - (contentTop + visibleHeight));
+        int clampedScroll = (int) Math.max(0, Math.min(maxScroll, this.scrollY));
+        this.scrollY = clampedScroll;
+
+        snapshot = new LayoutSnapshot(
+                panelX, panelY, contentLeft, contentRight,
+                contentTop, contentBottom, maxScroll, clampedScroll
+        );
+
+        int startY = contentTop - clampedScroll;
+        colY[0] = startY;
+        colY[1] = startY;
+
+        for (int i = 0; i < visibleModules.size(); i++) {
+            Module m = visibleModules.get(i);
+            int col = i % 2;
+            int cardX = (col == 0) ? contentLeft : contentLeft + columnWidth + COLUMN_GAP;
+            int cardY = colY[col];
+            boolean expanded = expandedModules.contains(m);
+
+            snapshot.cards.add(new CardLayout(m, cardX, cardY, columnWidth, CARD_HEIGHT, expanded));
+
+            colY[col] += CARD_HEIGHT;
+
+            if (expanded) {
+                int settingsY = colY[col];
+                if (m instanceof ViewModel vm) {
+                    int dropdownX = cardX + 4;
+                    int dropdownWidth = columnWidth - 8;
+                    int sliderX = dropdownX + 10;
+                    int sliderWidth = dropdownWidth - 20;
+
+                    int sliderStartY = settingsY + 6 + TAB_HEIGHT + 4;
+                    for (int s = 0; s < 7; s++) {
+                        int rowY = sliderStartY + s * SLIDER_ROW_HEIGHT;
+                        int barY = rowY + 14;
+                        snapshot.sliders.add(new SliderRowLayout(
+                                vm, offHandTab, s, sliderX, rowY, sliderWidth, barY, 5
+                        ));
+                    }
+                }
+                colY[col] += getSettingsHeight(m);
+            }
+
+            colY[col] += CARD_GAP;
+        }
+
+        return snapshot;
+    }
+
+    private List<Module> getFilteredModules() {
+        List<Module> result = new ArrayList<>();
+        String query = searchQuery.trim().toLowerCase(Locale.ROOT);
+
+        for (Module m : ModuleManager.MODULES) {
+            if (!query.isEmpty()) {
+                if (m.getName().toLowerCase(Locale.ROOT).contains(query)) {
+                    result.add(m);
+                }
+            } else {
+                if (m.getCategory() == activeCategory) {
+                    result.add(m);
+                }
             }
         }
-        return h;
+        return result;
+    }
+
+    private int getSettingsHeight(Module m) {
+        if (m instanceof ViewModel) {
+            // 6px верх + 22px вкладки + 4px отступ + 7*26px слайдеры + 6px низ
+            return 6 + TAB_HEIGHT + 4 + 7 * SLIDER_ROW_HEIGHT + 6;
+        }
+        return 28;
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        List<Module> modules = ModuleManager.MODULES;
-        int totalContentHeight = getTotalContentHeight(modules);
-        
-        int left = (this.width - PANEL_WIDTH) / 2;
-        int top = (this.height - PANEL_HEIGHT) / 2;
+        LayoutSnapshot layout = computeLayout();
+        int accent = accentColor();
 
+        // Затемнение фона
         graphics.fill(0, 0, this.width, this.height, 0x88000000);
-        drawPanelBackground(graphics, left, top, PANEL_WIDTH, PANEL_HEIGHT);
 
-        // Заголовок
-        graphics.text(this.font, "PopaVisuals", left + 16, top + 14, 0xFFFFFFFF, true);
-        graphics.fill(left + 16, top + 30, left + PANEL_WIDTH - 16, top + 31, SEPARATOR);
+        // Главное окно
+        drawBorderedRoundedRect(graphics, layout.panelX, layout.panelY, PANEL_WIDTH, PANEL_HEIGHT,
+                PANEL_RADIUS, COLOR_PANEL_BG, COLOR_PANEL_BORDER);
 
-        // Область контента со скроллом
-        int contentTop = top + 40;
-        int contentBottom = top + PANEL_HEIGHT - 20;
-        
-        graphics.enableScissor(left, contentTop, left + PANEL_WIDTH, contentBottom);
+        // Шапка
+        drawHeader(graphics, layout, mouseX, mouseY, accent);
+        graphics.fill(layout.panelX + 1, layout.panelY + HEADER_HEIGHT,
+                layout.panelX + PANEL_WIDTH - 1, layout.panelY + HEADER_HEIGHT + 1, COLOR_HEADER_SEP);
 
-        int currentY = contentTop - (int) scrollY;
-        int rowX = left + PADDING;
+        // Контент с обрезкой (Scissor)
+        graphics.enableScissor(layout.contentLeft - 2, layout.contentTop - 2,
+                layout.contentRight + 2, layout.contentBottom + 2);
 
-        for (Module m : modules) {
-            drawModuleRow(graphics, rowX, currentY, m, mouseX, mouseY);
-            currentY += ROW_HEIGHT;
+        if (layout.cards.isEmpty()) {
+            String emptyText = searchQuery.isEmpty() ? "No modules in this category" : "Nothing found";
+            int tw = this.font.width(emptyText);
+            graphics.text(this.font, emptyText,
+                    layout.panelX + (PANEL_WIDTH - tw) / 2,
+                    layout.contentTop + 60, COLOR_TEXT_MUTED, false);
+        } else {
+            for (CardLayout card : layout.cards) {
+                drawModuleCard(graphics, card, mouseX, mouseY, accent);
+            }
 
-            if (expandedModules.contains(m)) {
-                drawModuleSettings(graphics, rowX, currentY, m, mouseX, mouseY);
-                currentY += getModuleSettingsHeight(m);
+            // Отрисовка слайдеров ViewModel
+            for (SliderRowLayout sl : layout.sliders) {
+                drawViewModelDropdownAndSlider(graphics, layout, sl, mouseX, mouseY, accent);
             }
         }
+
+        // Подсказка внизу окна
+        String footer = "LMB - toggle  |  RMB / ... - settings";
+        graphics.text(this.font, footer,
+                layout.panelX + 16, layout.panelY + PANEL_HEIGHT - 14, COLOR_TEXT_DIM, false);
 
         graphics.disableScissor();
 
-        // Подвал
-        graphics.text(this.font, "LMB - Toggle  |  RMB - Settings", left + 16, top + PANEL_HEIGHT - 16, 0xFF555555, false);
+        // Нижняя плавающая Dock-панель
+        drawDock(graphics, layout, mouseX, mouseY, accent);
     }
 
-    private void drawModuleRow(GuiGraphicsExtractor g, int x, int y, Module m, int mouseX, int mouseY) {
-        int width = PANEL_WIDTH - 2 * PADDING;
-        int height = ROW_HEIGHT - 4;
-        
-        boolean hovered = mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height;
-        if (hovered) g.fill(x, y, x + width, y + height, ROW_HOVER);
+    private void drawHeader(GuiGraphicsExtractor g, LayoutSnapshot layout,
+                            int mouseX, int mouseY, int accent) {
+        int x = layout.panelX;
+        int y = layout.panelY;
 
-        // Стрелочка раскрытия
-        String arrow = expandedModules.contains(m) ? "\u25BC" : "\u25B6"; // ▼ или ▶
-        g.text(this.font, arrow, x + 10, y + (height - 8) / 2, 0xFF888888, false);
+        // Логотип (пульс)
+        drawPulseLogo(g, x + 16, y + 16, accent);
+
+        if (searchFocused || !searchQuery.isEmpty()) {
+            // Строка поиска вместо вкладок
+            int boxX = x + 44;
+            int boxY = y + 10;
+            int boxW = 190;
+            int boxH = 24;
+            fillRoundedRect(g, boxX, boxY, boxW, boxH, 6, 0xFF1D1A29);
+            String display = searchQuery.isEmpty() ? "Search modules..." : searchQuery + (searchFocused ? "_" : "");
+            int color = searchQuery.isEmpty() ? COLOR_TEXT_MUTED : COLOR_TEXT_ACTIVE;
+            g.text(this.font, display, boxX + 8, boxY + 8, color, false);
+        } else {
+            // Вкладки категорий
+            int tabX = x + 44;
+            for (Module.Category cat : Module.Category.values()) {
+                String label = cat.getDisplayName();
+                int tw = this.font.width(label);
+                boolean active = cat == activeCategory;
+
+                int tabY = y + 12;
+                boolean hovered = mouseX >= tabX - 4 && mouseX <= tabX + tw + 4
+                        && mouseY >= y + 6 && mouseY <= y + HEADER_HEIGHT - 6;
+
+                int textColor = active ? COLOR_TEXT_ACTIVE : (hovered ? 0xFFB8B4C8 : COLOR_TEXT_MUTED);
+                g.text(this.font, label, tabX, tabY, textColor, false);
+
+                if (active) {
+                    fillRoundedRect(g, tabX, tabY + 12, tw, 2, 1, accent);
+                }
+
+                tabX += tw + 22;
+            }
+        }
+
+        // Правая часть шапки: тема, поиск, иконка профиля с зелёной точкой
+        int rightX = x + PANEL_WIDTH - 16;
+
+        // Аватар + зелёная точка (как на референсе)
+        int avatarX = rightX - 20;
+        int avatarY = y + 11;
+        fillRoundedRect(g, avatarX, avatarY, 20, 20, 5, 0xFF2A2736);
+        g.fill(avatarX + 5, avatarY + 5, avatarX + 15, avatarY + 9, 0xFFDDD9EA);
+        g.fill(avatarX + 6, avatarY + 10, avatarX + 14, avatarY + 15, 0xFF9E98B5);
+        g.fill(avatarX + 14, avatarY + 14, avatarX + 18, avatarY + 18, 0xFF2BD67B);
+        g.fill(avatarX + 15, avatarY + 15, avatarX + 17, avatarY + 17, 0xFFFFFFFF);
+
+        // Иконка поиска
+        int searchX = rightX - 54;
+        int searchY = y + 14;
+        boolean searchHover = mouseX >= searchX - 4 && mouseX <= searchX + 18
+                && mouseY >= y + 8 && mouseY <= y + 36;
+        drawSearchIcon(g, searchX, searchY, searchFocused || searchHover ? COLOR_TEXT_ACTIVE : COLOR_TEXT_MUTED);
+
+        // Иконка смены темы
+        int themeX = rightX - 88;
+        int themeY = y + 14;
+        boolean themeHover = mouseX >= themeX - 4 && mouseX <= themeX + 18
+                && mouseY >= y + 8 && mouseY <= y + 36;
+        drawThemeIcon(g, themeX, themeY, themeHover ? 0xFFFFD166 : accent);
+    }
+
+    private void drawPulseLogo(GuiGraphicsExtractor g, int x, int y, int accent) {
+        g.fill(x, y + 5, x + 4, y + 7, accent);
+        g.fill(x + 4, y + 3, x + 7, y + 5, accent);
+        g.fill(x + 7, y + 7, x + 10, y + 9, accent);
+        g.fill(x + 10, y + 1, x + 13, y + 7, accent);
+        g.fill(x + 13, y + 5, x + 16, y + 7, accent);
+        g.fill(x + 16, y + 3, x + 19, y + 5, accent);
+    }
+
+    private void drawSearchIcon(GuiGraphicsExtractor g, int x, int y, int color) {
+        // Кольцо
+        g.fill(x + 2, y, x + 9, y + 2, color);
+        g.fill(x + 2, y + 7, x + 9, y + 9, color);
+        g.fill(x, y + 2, x + 2, y + 7, color);
+        g.fill(x + 9, y + 2, x + 11, y + 7, color);
+        // Ручка
+        g.fill(x + 8, y + 8, x + 13, y + 10, color);
+        g.fill(x + 10, y + 10, x + 12, y + 12, color);
+    }
+
+    private void drawThemeIcon(GuiGraphicsExtractor g, int x, int y, int color) {
+        // Центр
+        g.fill(x + 4, y + 4, x + 10, y + 10, color);
+        // Лучи
+        g.fill(x + 6, y, x + 8, y + 2, color);
+        g.fill(x + 6, y + 12, x + 8, y + 14, color);
+        g.fill(x, y + 6, x + 2, y + 8, color);
+        g.fill(x + 12, y + 6, x + 14, y + 8, color);
+    }
+
+    private void drawModuleCard(GuiGraphicsExtractor g, CardLayout card,
+                                int mouseX, int mouseY, int accent) {
+        Module m = card.module;
+        int x = card.x;
+        int y = card.y;
+        int w = card.width;
+        int h = card.height;
+
+        boolean hovered = mouseX >= x && mouseX <= x + w
+                && mouseY >= y && mouseY <= y + h
+                && mouseY >= (this.height - PANEL_HEIGHT) / 2 - 10 + HEADER_HEIGHT;
+
+        boolean enabled = m.isEnabled();
+
+        // Фон карточки
+        if (enabled || card.expanded) {
+            int bg = hovered ? COLOR_CARD_HOVER : COLOR_CARD_ACTIVE;
+            int border = hovered ? accent : COLOR_CARD_BORDER;
+            drawBorderedRoundedRect(g, x, y, w, h, CARD_RADIUS, bg, border);
+        } else if (hovered) {
+            fillRoundedRect(g, x, y, w, h, CARD_RADIUS, COLOR_CARD_DIS_HOVER);
+        }
 
         // Название модуля
-        int textColor = m.isEnabled() ? TEXT_ENABLED : TEXT_DISABLED;
-        g.text(this.font, m.getName(), x + 25, y + (height - 8) / 2, textColor, false);
+        int textColor = enabled ? COLOR_TEXT_ACTIVE : COLOR_TEXT_DISABLED;
+        g.text(this.font, m.getName(), x + 14, y + (h - 8) / 2, textColor, false);
 
-        // Тумблер
-        int toggleX = x + width - 35;
-        int toggleY = y + (height - 12) / 2;
-        g.fill(toggleX, toggleY, toggleX + 24, toggleY + 12, m.isEnabled() ? TOGGLE_ON : TOGGLE_OFF);
-        g.fill(m.isEnabled() ? toggleX + 14 : toggleX + 2, toggleY + 2,
-               (m.isEnabled() ? toggleX + 14 : toggleX + 2) + 8, toggleY + 10, 0xFFFFFFFF);
+        // Три точки "..."
+        int dotsX = x + w - 58;
+        int dotsY = y + (h - 8) / 2;
+        boolean dotsHover = mouseX >= dotsX - 4 && mouseX <= dotsX + 18
+                && mouseY >= y + 4 && mouseY <= y + h - 4;
+        g.text(this.font, "...", dotsX, dotsY, dotsHover ? COLOR_TEXT_ACTIVE : COLOR_TEXT_DIM, false);
 
-        g.fill(x, y + height, x + width, y + height + 1, SEPARATOR);
+        // Тумблер справа
+        int toggleW = 26;
+        int toggleH = 14;
+        int toggleX = x + w - toggleW - 12;
+        int toggleY = y + (h - toggleH) / 2;
+
+        if (enabled) {
+            fillRoundedRect(g, toggleX, toggleY, toggleW, toggleH, 7, accent);
+            fillRoundedRect(g, toggleX + toggleW - 12, toggleY + 2, 10, 10, 5, 0xFFFFFFFF);
+        } else {
+            fillRoundedRect(g, toggleX, toggleY, toggleW, toggleH, 7, COLOR_TOGGLE_OFF_BG);
+            fillRoundedRect(g, toggleX + 2, toggleY + 2, 10, 10, 5, COLOR_TOGGLE_OFF_DOT);
+        }
     }
 
-    private void drawModuleSettings(GuiGraphicsExtractor g, int x, int y, Module m, int mouseX, int mouseY) {
-        if (m instanceof ViewModel vm) {
-            // Вкладки (Main Hand / Off Hand)
-            int tabX = x + 10;
-            int tabWidth = PANEL_WIDTH - 2 * PADDING - 20;
-            int halfW = tabWidth / 2;
-            
-            g.fill(tabX, y + 4, tabX + halfW, y + 4 + TAB_HEIGHT - 8, !offHandTab ? TAB_BG_ACTIVE : TAB_BG_IDLE);
-            g.text(this.font, "Main Hand", tabX + (halfW - this.font.width("Main Hand")) / 2, y + 8, 0xFFFFFFFF, false);
+    private void drawViewModelDropdownAndSlider(GuiGraphicsExtractor g, LayoutSnapshot layout,
+                                                SliderRowLayout sl, int mouseX, int mouseY, int accent) {
+        ViewModel vm = sl.module;
 
-            g.fill(tabX + halfW, y + 4, tabX + tabWidth, y + 4 + TAB_HEIGHT - 8, offHandTab ? TAB_BG_ACTIVE : TAB_BG_IDLE);
-            g.text(this.font, "Off Hand", tabX + halfW + (halfW - this.font.width("Off Hand")) / 2, y + 8, 0xFFFFFFFF, false);
+        // Находим карточку этого модуля, чтобы нарисовать подложку и вкладки
+        CardLayout parentCard = null;
+        for (CardLayout c : layout.cards) {
+            if (c.module == vm && c.expanded) {
+                parentCard = c;
+                break;
+            }
+        }
+        if (parentCard == null) return;
 
-            // Слайдеры
-            int sliderStartY = y + TAB_HEIGHT + 4;
-            int sliderX = x + 10;
-            int sliderWidth = tabWidth;
+        int dropdownX = parentCard.x + 4;
+        int dropdownY = parentCard.y + parentCard.height;
+        int dropdownW = parentCard.width - 8;
+        int dropdownH = getSettingsHeight(vm) - 2;
 
-            // Динамическое изменение названия слайдера Scale
-            String scaleLabel = offHandTab ? "Off Scale" : "Main Scale";
-            String[] labels = {"Offset X", "Offset Y", "Offset Z", scaleLabel, "Rot X", "Rot Y", "Rot Z"};
+        drawBorderedRoundedRect(g, dropdownX, dropdownY, dropdownW, dropdownH, 8,
+                COLOR_SETTINGS_BG, COLOR_SETTINGS_BORD);
 
-            float[] values = offHandTab
+        // Вкладки Main Hand / Off Hand (рисуем один раз на первом слайдере)
+        if (sl.index == 0) {
+            int tabX = dropdownX + 10;
+            int tabY = dropdownY + 6;
+            int tabTotalW = dropdownW - 20;
+            int halfW = tabTotalW / 2;
+            int tabH = TAB_HEIGHT;
+
+            if (!offHandTab) {
+                fillRoundedRect(g, tabX, tabY, halfW - 2, tabH, 6, accent);
+                g.text(this.font, "Main Hand",
+                        tabX + (halfW - 2 - this.font.width("Main Hand")) / 2,
+                        tabY + 7, 0xFFFFFFFF, false);
+
+                fillRoundedRect(g, tabX + halfW + 2, tabY, halfW - 2, tabH, 6, COLOR_TAB_IDLE);
+                g.text(this.font, "Off Hand",
+                        tabX + halfW + 2 + (halfW - 2 - this.font.width("Off Hand")) / 2,
+                        tabY + 7, COLOR_TEXT_MUTED, false);
+            } else {
+                fillRoundedRect(g, tabX, tabY, halfW - 2, tabH, 6, COLOR_TAB_IDLE);
+                g.text(this.font, "Main Hand",
+                        tabX + (halfW - 2 - this.font.width("Main Hand")) / 2,
+                        tabY + 7, COLOR_TEXT_MUTED, false);
+
+                fillRoundedRect(g, tabX + halfW + 2, tabY, halfW - 2, tabH, 6, accent);
+                g.text(this.font, "Off Hand",
+                        tabX + halfW + 2 + (halfW - 2 - this.font.width("Off Hand")) / 2,
+                        tabY + 7, 0xFFFFFFFF, false);
+            }
+        }
+
+        // Текст названия и значения
+        String scaleLabel = sl.offHand ? "Off Scale" : "Main Scale";
+        String[] labels = {"Offset X", "Offset Y", "Offset Z", scaleLabel, "Rot X", "Rot Y", "Rot Z"};
+        float[] values = sl.offHand
                 ? new float[]{vm.offX, vm.offY, vm.offZ, vm.offScale, vm.offRotX, vm.offRotY, vm.offRotZ}
                 : new float[]{vm.mainX, vm.mainY, vm.mainZ, vm.mainScale, vm.mainRotX, vm.mainRotY, vm.mainRotZ};
-            float[] mins = {-2.0f, -2.0f, -2.0f, 0.2f, -180.0f, -180.0f, -180.0f};
-            float[] maxs = {2.0f, 2.0f, 2.0f, 2.0f, 180.0f, 180.0f, 180.0f};
+        float[] mins = {-2.0f, -2.0f, -2.0f, 0.2f, -180.0f, -180.0f, -180.0f};
+        float[] maxs = {2.0f, 2.0f, 2.0f, 2.0f, 180.0f, 180.0f, 180.0f};
 
-            for (int i = 0; i < 7; i++) {
-                int rowY = sliderStartY + i * SLIDER_ROW_HEIGHT;
-                
-                // Название слева, значение справа
-                g.text(this.font, labels[i], sliderX, rowY + 2, SLIDER_TEXT, false);
-                String valStr = String.format("%.2f", values[i]);
-                g.text(this.font, valStr, sliderX + sliderWidth - this.font.width(valStr), rowY + 2, 0xFFFFFFFF, false);
+        g.text(this.font, labels[sl.index], sl.sliderX, sl.sliderY + 2, COLOR_TEXT_MUTED, false);
+        String valStr = String.format(Locale.ROOT, "%.2f", values[sl.index]);
+        g.text(this.font, valStr,
+                sl.sliderX + sl.sliderWidth - this.font.width(valStr),
+                sl.sliderY + 2, COLOR_TEXT_ACTIVE, false);
 
-                // Полоска и бегунок ниже текста
-                int barY = rowY + 14;
-                g.fill(sliderX, barY, sliderX + sliderWidth, barY + 6, SLIDER_BG);
+        // Полоска слайдера
+        fillRoundedRect(g, sl.sliderX, sl.barY, sl.sliderWidth, sl.barHeight, 2, COLOR_SLIDER_TRACK);
 
-                float percent = (values[i] - mins[i]) / (maxs[i] - mins[i]);
-                percent = Math.max(0.0f, Math.min(1.0f, percent));
-                int fillW = (int) (sliderWidth * percent);
+        float percent = (values[sl.index] - mins[sl.index]) / (maxs[sl.index] - mins[sl.index]);
+        percent = Math.max(0.0f, Math.min(1.0f, percent));
+        int fillW = Math.max(2, (int) (sl.sliderWidth * percent));
 
-                g.fill(sliderX, barY, sliderX + fillW, barY + 6, SLIDER_FILL);
+        fillRoundedRect(g, sl.sliderX, sl.barY, fillW, sl.barHeight, 2, accent);
 
-                int thumbX = sliderX + fillW - 2;
-                g.fill(thumbX, barY - 2, thumbX + 4, barY + 8, SLIDER_THUMB);
+        // Бегунок
+        int thumbX = sl.sliderX + fillW - 2;
+        fillRoundedRect(g, thumbX, sl.barY - 3, 4, sl.barHeight + 6, 2, 0xFFFFFFFF);
+    }
+
+    private void drawDock(GuiGraphicsExtractor g, LayoutSnapshot layout,
+                          int mouseX, int mouseY, int accent) {
+        int dockX = (this.width - DOCK_WIDTH) / 2;
+        int dockY = layout.panelY + PANEL_HEIGHT + 10;
+
+        drawBorderedRoundedRect(g, dockX, dockY, DOCK_WIDTH, DOCK_HEIGHT,
+                DOCK_RADIUS, COLOR_DOCK_BG, COLOR_DOCK_BORDER);
+
+        Module.Category[] cats = Module.Category.values();
+        for (int i = 0; i < 4; i++) {
+            int bx = dockX + DOCK_PADDING + i * (DOCK_BUTTON_SIZE + DOCK_GAP);
+            int by = dockY + DOCK_PADDING;
+
+            boolean hovered = mouseX >= bx && mouseX <= bx + DOCK_BUTTON_SIZE
+                    && mouseY >= by && mouseY <= by + DOCK_BUTTON_SIZE;
+
+            if (i < 3) {
+                boolean selected = cats[i] == activeCategory && searchQuery.isEmpty();
+                int bg = selected ? accent : (hovered ? 0xFF262236 : 0x00000000);
+                if (bg != 0) {
+                    fillRoundedRect(g, bx, by, DOCK_BUTTON_SIZE, DOCK_BUTTON_SIZE, 8, bg);
+                }
+                int iconColor = selected ? 0xFFFFFFFF : COLOR_TEXT_MUTED;
+                drawDockCategoryIcon(g, bx + 8, by + 8, i, iconColor);
+            } else {
+                // 4-я кнопка: смена темы
+                int bg = hovered ? 0xFF262236 : 0x00000000;
+                if (bg != 0) {
+                    fillRoundedRect(g, bx, by, DOCK_BUTTON_SIZE, DOCK_BUTTON_SIZE, 8, bg);
+                }
+                drawThemeIcon(g, bx + 9, by + 9, accent);
             }
         }
     }
 
-    private void drawPanelBackground(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, BG_COLOR);
-        g.fill(x, y, x + w, y + 1, 0x22FFFFFF);
-        g.fill(x, y + h - 1, x + w, y + h, 0x22FFFFFF);
-        g.fill(x, y, x + 1, y + h, 0x22FFFFFF);
-        g.fill(x + w - 1, y, x + w, y + h, 0x22FFFFFF);
+    private void drawDockCategoryIcon(GuiGraphicsExtractor g, int x, int y, int index, int color) {
+        if (index == 0) {
+            // Visuals: ползунки
+            g.fill(x, y + 2, x + 16, y + 4, color);
+            g.fill(x + 4, y, x + 8, y + 6, color);
+            g.fill(x, y + 10, x + 16, y + 12, color);
+            g.fill(x + 10, y + 8, x + 14, y + 14, color);
+        } else if (index == 1) {
+            // HUD: панельки
+            g.fill(x, y + 1, x + 6, y + 15, color);
+            g.fill(x + 10, y + 1, x + 16, y + 15, color);
+            g.fill(x + 2, y + 4, x + 4, y + 12, 0x00000000);
+        } else {
+            // Utilities: сетка 2x2
+            g.fill(x, y, x + 7, y + 7, color);
+            g.fill(x + 9, y, x + 16, y + 7, color);
+            g.fill(x, y + 9, x + 7, y + 16, color);
+            g.fill(x + 9, y + 9, x + 16, y + 16, color);
+        }
+    }
+
+    // Вспомогательные методы для скруглённых прямоугольников
+    private static void fillRoundedRect(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
+        if (w <= 0 || h <= 0) return;
+        r = Math.min(r, Math.min(w / 2, h / 2));
+        if (r <= 0) {
+            g.fill(x, y, x + w, y + h, color);
+            return;
+        }
+        for (int i = 0; i < r; i++) {
+            double yDist = r - 0.5 - i;
+            double xInset = r - Math.sqrt(Math.max(0.0, r * r - yDist * yDist));
+            int inset = (int) Math.round(xInset);
+            g.fill(x + inset, y + i, x + w - inset, y + i + 1, color);
+            g.fill(x + inset, y + h - 1 - i, x + w - inset, y + h - i, color);
+        }
+        g.fill(x, y + r, x + w, y + h - r, color);
+    }
+
+    private static void drawBorderedRoundedRect(GuiGraphicsExtractor g, int x, int y, int w, int h,
+                                                int r, int bgColor, int borderColor) {
+        fillRoundedRect(g, x, y, w, h, r, borderColor);
+        if (w > 2 && h > 2) {
+            fillRoundedRect(g, x + 1, y + 1, w - 2, h - 2, Math.max(0, r - 1), bgColor);
+        }
+    }
+
+    private void updateSlider(DraggingSlider slider, double mouseX) {
+        float percent = (float) (mouseX - slider.sliderX) / slider.sliderWidth;
+        percent = Math.max(0.0f, Math.min(1.0f, percent));
+
+        if (slider.offHand) {
+            switch (slider.index) {
+                case 0 -> slider.module.offX = -2.0f + percent * 4.0f;
+                case 1 -> slider.module.offY = -2.0f + percent * 4.0f;
+                case 2 -> slider.module.offZ = -2.0f + percent * 4.0f;
+                case 3 -> slider.module.offScale = 0.2f + percent * 1.8f;
+                case 4 -> slider.module.offRotX = -180.0f + percent * 360.0f;
+                case 5 -> slider.module.offRotY = -180.0f + percent * 360.0f;
+                case 6 -> slider.module.offRotZ = -180.0f + percent * 360.0f;
+            }
+        } else {
+            switch (slider.index) {
+                case 0 -> slider.module.mainX = -2.0f + percent * 4.0f;
+                case 1 -> slider.module.mainY = -2.0f + percent * 4.0f;
+                case 2 -> slider.module.mainZ = -2.0f + percent * 4.0f;
+                case 3 -> slider.module.mainScale = 0.2f + percent * 1.8f;
+                case 4 -> slider.module.mainRotX = -180.0f + percent * 360.0f;
+                case 5 -> slider.module.mainRotY = -180.0f + percent * 360.0f;
+                case 6 -> slider.module.mainRotZ = -180.0f + percent * 360.0f;
+            }
+        }
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        int left = (this.width - PANEL_WIDTH) / 2;
-        int top = (this.height - PANEL_HEIGHT) / 2;
-        int contentTop = top + 40;
+        LayoutSnapshot layout = computeLayout();
+        int mouseX = (int) event.x();
+        int mouseY = (int) event.y();
+        int button = event.button();
 
-        // Игнорируем клики вне панели контента
-        if (event.x() < left || event.x() > left + PANEL_WIDTH || event.y() < contentTop || event.y() > top + PANEL_HEIGHT - 20) {
+        int panelX = layout.panelX;
+        int panelY = layout.panelY;
+
+        // 1. Проверка клика по нижнему Dock
+        int dockX = (this.width - DOCK_WIDTH) / 2;
+        int dockY = panelY + PANEL_HEIGHT + 10;
+        if (button == InputConstants.MOUSE_BUTTON_LEFT
+                && mouseX >= dockX && mouseX <= dockX + DOCK_WIDTH
+                && mouseY >= dockY && mouseY <= dockY + DOCK_HEIGHT) {
+            Module.Category[] cats = Module.Category.values();
+            for (int i = 0; i < 4; i++) {
+                int bx = dockX + DOCK_PADDING + i * (DOCK_BUTTON_SIZE + DOCK_GAP);
+                int by = dockY + DOCK_PADDING;
+                if (mouseX >= bx && mouseX <= bx + DOCK_BUTTON_SIZE
+                        && mouseY >= by && mouseY <= by + DOCK_BUTTON_SIZE) {
+                    if (i < 3) {
+                        activeCategory = cats[i];
+                        searchQuery = "";
+                        searchFocused = false;
+                        scrollY = 0;
+                    } else {
+                        themeIndex = (themeIndex + 1) % ACCENT_COLORS.length;
+                    }
+                    return true;
+                }
+            }
+            return true;
+        }
+
+        // 2. Проверка кликов в шапке
+        if (mouseY >= panelY && mouseY <= panelY + HEADER_HEIGHT
+                && mouseX >= panelX && mouseX <= panelX + PANEL_WIDTH) {
+            int rightX = panelX + PANEL_WIDTH - 16;
+
+            // Иконка поиска
+            int searchX = rightX - 54;
+            if (button == InputConstants.MOUSE_BUTTON_LEFT
+                    && mouseX >= searchX - 6 && mouseX <= searchX + 20) {
+                searchFocused = !searchFocused;
+                if (!searchFocused && searchQuery.isEmpty()) {
+                    // остаёмся на текущей вкладке
+                }
+                return true;
+            }
+
+            // Иконка смены темы
+            int themeX = rightX - 88;
+            if (button == InputConstants.MOUSE_BUTTON_LEFT
+                    && mouseX >= themeX - 6 && mouseX <= themeX + 20) {
+                themeIndex = (themeIndex + 1) % ACCENT_COLORS.length;
+                return true;
+            }
+
+            // Вкладки (если строка поиска не активна)
+            if (button == InputConstants.MOUSE_BUTTON_LEFT && !searchFocused && searchQuery.isEmpty()) {
+                int tabX = panelX + 44;
+                for (Module.Category cat : Module.Category.values()) {
+                    String label = cat.getDisplayName();
+                    int tw = this.font.width(label);
+                    if (mouseX >= tabX - 4 && mouseX <= tabX + tw + 4) {
+                        activeCategory = cat;
+                        scrollY = 0;
+                        return true;
+                    }
+                    tabX += tw + 22;
+                }
+            }
             return super.mouseClicked(event, doubleClick);
         }
 
-        int contentY = 40; 
-        int clickY = (int) (event.y() - top + scrollY);
-        int clickX = (int) event.x();
-        int rowX = left + PADDING;
-        int rowWidth = PANEL_WIDTH - 2 * PADDING;
+        // 3. Проверка кликов внутри области контента
+        if (mouseX < layout.contentLeft - 2 || mouseX > layout.contentRight + 2
+                || mouseY < layout.contentTop - 2 || mouseY > layout.contentBottom + 2) {
+            return super.mouseClicked(event, doubleClick);
+        }
 
-        for (Module m : ModuleManager.MODULES) {
-            // Клик по строке модуля
-            if (clickX >= rowX && clickX <= rowX + rowWidth && clickY >= contentY && clickY <= contentY + ROW_HEIGHT - 4) {
-                if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+        // 3.1 Сначала проверяем вкладки Main Hand / Off Hand и слайдеры
+        for (CardLayout card : layout.cards) {
+            if (!card.expanded) continue;
+            if (card.module instanceof ViewModel vm) {
+                int dropdownX = card.x + 4;
+                int dropdownY = card.y + card.height;
+                int dropdownW = card.width - 8;
+
+                int tabX = dropdownX + 10;
+                int tabY = dropdownY + 6;
+                int tabTotalW = dropdownW - 20;
+                int halfW = tabTotalW / 2;
+
+                if (button == InputConstants.MOUSE_BUTTON_LEFT
+                        && mouseX >= tabX && mouseX <= tabX + tabTotalW
+                        && mouseY >= tabY && mouseY <= tabY + TAB_HEIGHT) {
+                    offHandTab = mouseX >= tabX + halfW;
+                    return true;
+                }
+            }
+        }
+
+        for (SliderRowLayout sl : layout.sliders) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT
+                    && mouseX >= sl.sliderX && mouseX <= sl.sliderX + sl.sliderWidth
+                    && mouseY >= sl.barY - 6 && mouseY <= sl.barY + sl.barHeight + 6) {
+                draggingSlider = new DraggingSlider(sl.module, sl.offHand, sl.index, sl.sliderX, sl.sliderWidth);
+                updateSlider(draggingSlider, mouseX);
+                return true;
+            }
+        }
+
+        // 3.2 Проверяем клики по карточкам модулей
+        for (CardLayout card : layout.cards) {
+            if (mouseX >= card.x && mouseX <= card.x + card.width
+                    && mouseY >= card.y && mouseY <= card.y + card.height) {
+
+                Module m = card.module;
+
+                // ПКМ по карточке — раскрыть/свернуть настройки
+                if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
                     if (!expandedModules.remove(m)) {
                         expandedModules.add(m);
                     }
                     return true;
-                } else if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+                }
+
+                // ЛКМ
+                if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+                    int dotsX = card.x + card.width - 62;
+                    // Клик по троеточию "..."
+                    if (mouseX >= dotsX && mouseX <= dotsX + 20) {
+                        if (!expandedModules.remove(m)) {
+                            expandedModules.add(m);
+                        }
+                        return true;
+                    }
+                    // Иначе переключаем модуль
                     m.toggle();
                     return true;
                 }
-            }
-            contentY += ROW_HEIGHT;
-
-            // Клики по настройкам (только если развернуто)
-            if (expandedModules.contains(m)) {
-                int settingsY = contentY;
-                if (m instanceof ViewModel vm) {
-                    int tabX = rowX + 10;
-                    int tabWidth = rowWidth - 20;
-                    int halfW = tabWidth / 2;
-                    
-                    // Клик по вкладкам
-                    if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && clickY >= settingsY + 4 && clickY <= settingsY + TAB_HEIGHT - 4) {
-                        if (clickX >= tabX && clickX <= tabX + tabWidth) {
-                            offHandTab = clickX >= tabX + halfW;
-                            return true;
-                        }
-                    }
-
-                    // Клик по слайдерам
-                    int sliderStartY = settingsY + TAB_HEIGHT + 4;
-                    int sliderX = rowX + 10;
-                    int sliderWidth = tabWidth;
-
-                    if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-                        for (int i = 0; i < 7; i++) {
-                            int barY = sliderStartY + i * SLIDER_ROW_HEIGHT + 14;
-                            // Область клика чуть больше визуальной полоски для удобства
-                            if (clickX >= sliderX && clickX <= sliderX + sliderWidth && clickY >= barY - 4 && clickY <= barY + 10) {
-                                draggingSlider = new DraggingSlider(vm, offHandTab, i, sliderX, sliderWidth);
-                                updateSlider(draggingSlider, event.x());
-                                return true;
-                            }
-                        }
-                    }
-                }
-                contentY += getModuleSettingsHeight(m);
             }
         }
 
@@ -296,41 +852,50 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        int totalContentHeight = getTotalContentHeight(ModuleManager.MODULES);
-        int contentHeight = PANEL_HEIGHT - 60; // 40 сверху, 20 снизу
-        int maxScroll = Math.max(0, totalContentHeight - contentHeight);
-
-        this.scrollY -= scrollY * 20;
-        this.scrollY = Math.max(0, Math.min(maxScroll, this.scrollY));
-
-        return true;
+        LayoutSnapshot layout = computeLayout();
+        if (mouseX >= layout.panelX && mouseX <= layout.panelX + PANEL_WIDTH
+                && mouseY >= layout.contentTop && mouseY <= layout.contentBottom) {
+            this.scrollY = Math.max(0, Math.min(layout.maxScroll, this.scrollY - scrollY * 22));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    private void updateSlider(DraggingSlider slider, double mouseX) {
-        float percent = (float) (mouseX - slider.sliderX) / slider.sliderWidth;
-        percent = Math.max(0.0f, Math.min(1.0f, percent));
-
-        if (slider.offHand) {
-            switch (slider.index) {
-                case 0 -> slider.module.offX = -2.0f + percent * 4.0f;
-                case 1 -> slider.module.offY = -2.0f + percent * 4.0f;
-                case 2 -> slider.module.offZ = -2.0f + percent * 4.0f;
-                case 3 -> slider.module.offScale = 0.2f + percent * 1.8f; // 0.2 - 2.0
-                case 4 -> slider.module.offRotX = -180.0f + percent * 360.0f;
-                case 5 -> slider.module.offRotY = -180.0f + percent * 360.0f;
-                case 6 -> slider.module.offRotZ = -180.0f + percent * 360.0f;
+    @Override
+    public boolean charTyped(char codePoint, int modifiers) {
+        if (codePoint >= 32 && codePoint != 127) {
+            searchFocused = true;
+            if (searchQuery.length() < 24) {
+                searchQuery += codePoint;
+                scrollY = 0;
             }
-        } else {
-            switch (slider.index) {
-                case 0 -> slider.module.mainX = -2.0f + percent * 4.0f;
-                case 1 -> slider.module.mainY = -2.0f + percent * 4.0f;
-                case 2 -> slider.module.mainZ = -2.0f + percent * 4.0f;
-                case 3 -> slider.module.mainScale = 0.2f + percent * 1.8f; // 0.2 - 2.0
-                case 4 -> slider.module.mainRotX = -180.0f + percent * 360.0f;
-                case 5 -> slider.module.mainRotY = -180.0f + percent * 360.0f;
-                case 6 -> slider.module.mainRotZ = -180.0f + percent * 360.0f;
+            return true;
+        }
+        return super.charTyped(codePoint, modifiers);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (searchFocused || !searchQuery.isEmpty()) {
+            if (keyCode == InputConstants.KEY_BACKSPACE) {
+                if (!searchQuery.isEmpty()) {
+                    searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
+                    scrollY = 0;
+                }
+                return true;
+            }
+            if (keyCode == InputConstants.KEY_RETURN) {
+                searchFocused = false;
+                return true;
             }
         }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public void onClose() {
+        searchFocused = false;
+        super.onClose();
     }
 
     @Override

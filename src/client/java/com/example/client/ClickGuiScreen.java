@@ -284,6 +284,7 @@ public class ClickGuiScreen extends Screen {
 
         graphics.fill(0, 0, this.width, this.height, 0x88000000);
 
+        // HUD рисуются под окном ClickGUI
         HudDragManager.renderAllHudWidgets(graphics, mouseX, mouseY);
 
         Module.drawBorderedRoundedRect(graphics, layout.panelX, layout.panelY, PANEL_WIDTH, PANEL_HEIGHT,
@@ -318,7 +319,7 @@ public class ClickGuiScreen extends Screen {
 
         graphics.disableScissor();
 
-        String footer = "LMB - toggle  |  RMB - settings  |  Drag HUDs (ChatScreen)";
+        String footer = "LMB - toggle  |  RMB - settings  |  Drag HUDs in Chat";
         FontHelper.drawText(graphics, this.font, footer,
                 layout.panelX + 16, layout.panelY + PANEL_HEIGHT - 15, COLOR_TEXT_DIM, false);
 
@@ -335,7 +336,7 @@ public class ClickGuiScreen extends Screen {
         if (searchFocused || !searchQuery.isEmpty()) {
             int boxX = x + 44;
             int boxY = y + 10;
-            int boxW = 200;
+            int boxW = 220;
             int boxH = 24;
             Module.fillRoundedRect(g, boxX, boxY, boxW, boxH, 6, 0xFF1D1A29);
             int color = searchQuery.isEmpty() ? COLOR_TEXT_MUTED : COLOR_TEXT_ACTIVE;
@@ -373,7 +374,7 @@ public class ClickGuiScreen extends Screen {
 
         int searchX = rightX - 54;
         int searchY = y + 14;
-        boolean searchHover = mouseX >= searchX - 6 && mouseX <= searchX + 20
+        boolean searchHover = mouseX >= searchX - 8 && mouseX <= searchX + 22
                 && mouseY >= y + 8 && mouseY <= y + 36;
         drawSearchIcon(g, searchX, searchY, searchFocused || searchHover ? COLOR_TEXT_ACTIVE : COLOR_TEXT_MUTED);
 
@@ -645,12 +646,12 @@ public class ClickGuiScreen extends Screen {
 
             int searchX = rightX - 54;
             boolean clickedSearchIcon = button == InputConstants.MOUSE_BUTTON_LEFT
-                    && mouseX >= searchX - 8 && mouseX <= searchX + 22;
+                    && mouseX >= searchX - 10 && mouseX <= searchX + 24;
 
             boolean clickedSearchBox = button == InputConstants.MOUSE_BUTTON_LEFT
                     && (searchFocused || !searchQuery.isEmpty())
-                    && mouseX >= panelX + 44 && mouseX <= panelX + 44 + 200
-                    && mouseY >= panelY + 8 && mouseY <= panelY + 38;
+                    && mouseX >= panelX + 40 && mouseX <= panelX + 40 + 230
+                    && mouseY >= panelY + 6 && mouseY <= panelY + 38;
 
             if (clickedSearchIcon || clickedSearchBox) {
                 searchFocused = true;

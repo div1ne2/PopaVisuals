@@ -12,7 +12,7 @@ public class HotkeysHUD extends Module {
     private int x = 130;
     private int y = 170;
 
-    private static final int WIDTH = 140;
+    private static final int WIDTH = 142;
     private static final int HEADER_H = 22;
     private static final int ROW_H = 16;
 
@@ -36,7 +36,6 @@ public class HotkeysHUD extends Module {
 
     private List<BindEntry> getBindEntries() {
         List<BindEntry> list = new ArrayList<>();
-        // Бинд открытия ClickGUI
         list.add(new BindEntry("ClickGUI", "RSHIFT"));
 
         for (Module m : ModuleManager.MODULES) {
@@ -60,21 +59,20 @@ public class HotkeysHUD extends Module {
 
         drawBorderedRoundedRect(g, x, y, WIDTH, totalH, 7, CARD_BG, CARD_BORDER);
 
-        // Шапка
-        g.text(mc.font, "Hotkeys", x + 8, y + 7, TEXT_HEADER, false);
+        FontHelper.drawText(g, mc.font, "Hotkeys", x + 8, y + 7, TEXT_HEADER, false);
         drawKeyboardIcon(g, x + WIDTH - 24, y + 5, ICON_BLUE);
         g.fill(x + 6, y + HEADER_H - 1, x + WIDTH - 6, y + HEADER_H, HEADER_SEP);
 
         int ry = y + HEADER_H + 4;
         for (BindEntry e : entries) {
             drawSmallDiamond(g, x + 8, ry + 3, ICON_BLUE);
-            g.text(mc.font, e.label(), x + 18, ry, TEXT_WHITE, false);
+            FontHelper.drawText(g, mc.font, e.label(), x + 18, ry, TEXT_WHITE, false);
 
             String key = e.key();
-            int kw = Math.max(12, mc.font.width(key) + 6);
+            int kw = Math.max(12, FontHelper.textWidth(mc.font, key) + 6);
             int kx = x + WIDTH - kw - 8;
             fillRoundedRect(g, kx, ry - 2, kw, 12, 3, KEY_BG);
-            g.text(mc.font, key, kx + (kw - mc.font.width(key)) / 2, ry + 1, KEY_TEXT, false);
+            FontHelper.drawCentered(g, mc.font, key, kx + kw / 2.0f, ry + 1, KEY_TEXT, false);
 
             ry += ROW_H;
         }
@@ -94,21 +92,9 @@ public class HotkeysHUD extends Module {
         g.fill(x + 2, y + 5, x + 5, y + 7, color);
     }
 
-    @Override
-    public int getX() { return x; }
-
-    @Override
-    public int getY() { return y; }
-
-    @Override
-    public void setPosition(int x, int y) {
-        this.x = x;
-        this.y = y;
-    }
-
-    @Override
-    public int getWidth() { return WIDTH; }
-
-    @Override
-    public int getHeight() { return lastHeight; }
+    @Override public int getX() { return x; }
+    @Override public int getY() { return y; }
+    @Override public void setPosition(int x, int y) { this.x = x; this.y = y; }
+    @Override public int getWidth() { return WIDTH; }
+    @Override public int getHeight() { return lastHeight; }
 }

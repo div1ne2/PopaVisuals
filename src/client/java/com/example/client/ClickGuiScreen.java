@@ -63,7 +63,7 @@ public class ClickGuiScreen extends Screen {
 
     private int getModuleSettingsHeight(Module m) {
         if (m instanceof ViewModel) {
-            return TAB_HEIGHT + 7 * SLIDER_ROW_HEIGHT + 10; // Отступ снизу
+            return TAB_HEIGHT + 7 * SLIDER_ROW_HEIGHT + 10;
         }
         return 0;
     }
@@ -162,7 +162,10 @@ public class ClickGuiScreen extends Screen {
             int sliderX = x + 10;
             int sliderWidth = tabWidth;
 
-            String[] labels = {"Offset X", "Offset Y", "Offset Z", "Scale", "Rot X", "Rot Y", "Rot Z"};
+            // Динамическое изменение названия слайдера Scale
+            String scaleLabel = offHandTab ? "Off Scale" : "Main Scale";
+            String[] labels = {"Offset X", "Offset Y", "Offset Z", scaleLabel, "Rot X", "Rot Y", "Rot Z"};
+
             float[] values = offHandTab
                 ? new float[]{vm.offX, vm.offY, vm.offZ, vm.offScale, vm.offRotX, vm.offRotY, vm.offRotZ}
                 : new float[]{vm.mainX, vm.mainY, vm.mainZ, vm.mainScale, vm.mainRotX, vm.mainRotY, vm.mainRotZ};

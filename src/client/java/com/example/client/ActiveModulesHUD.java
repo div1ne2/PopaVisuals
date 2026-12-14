@@ -12,7 +12,7 @@ public class ActiveModulesHUD extends Module {
     private int x = 130;
     private int y = 40;
 
-    private static final int WIDTH = 140;
+    private static final int WIDTH = 142;
     private static final int HEADER_H = 22;
     private static final int ROW_H = 16;
 
@@ -36,9 +36,7 @@ public class ActiveModulesHUD extends Module {
         List<Module> list = new ArrayList<>();
         for (Module m : ModuleManager.MODULES) {
             if (m == this) continue;
-            if (m.isEnabled()) {
-                list.add(m);
-            }
+            if (m.isEnabled()) list.add(m);
         }
         return list;
     }
@@ -55,29 +53,25 @@ public class ActiveModulesHUD extends Module {
 
         drawBorderedRoundedRect(g, x, y, WIDTH, totalH, 7, CARD_BG, CARD_BORDER);
 
-        // Шапка
-        g.text(mc.font, "Active modules", x + 8, y + 7, TEXT_HEADER, false);
+        FontHelper.drawText(g, mc.font, "Active modules", x + 8, y + 7, TEXT_HEADER, false);
         drawLightningBadge(g, x + WIDTH - 22, y + 4, ICON_CYAN);
         g.fill(x + 6, y + HEADER_H - 1, x + WIDTH - 6, y + HEADER_H, HEADER_SEP);
 
-        // Строки
         int ry = y + HEADER_H + 4;
         if (active.isEmpty()) {
-            g.text(mc.font, "None", x + 14, ry, 0xFF6E7488, false);
+            FontHelper.drawText(g, mc.font, "None", x + 14, ry, 0xFF6E7488, false);
             return;
         }
 
         for (Module m : active) {
-            // Мини-иконка слева
             drawSmallDiamond(g, x + 8, ry + 3, ICON_CYAN);
-            g.text(mc.font, m.getName(), x + 18, ry, TEXT_WHITE, false);
+            FontHelper.drawText(g, mc.font, m.getName(), x + 18, ry, TEXT_WHITE, false);
 
-            // Бейдж "On"
             String on = "On";
-            int bw = mc.font.width(on) + 8;
+            int bw = FontHelper.textWidth(mc.font, on) + 8;
             int bx = x + WIDTH - bw - 8;
             fillRoundedRect(g, bx, ry - 2, bw, 12, 3, BADGE_BG);
-            g.text(mc.font, on, bx + 4, ry + 1, BADGE_TEXT, false);
+            FontHelper.drawCentered(g, mc.font, on, bx + bw / 2.0f, ry + 1, BADGE_TEXT, false);
 
             ry += ROW_H;
         }
@@ -96,21 +90,9 @@ public class ActiveModulesHUD extends Module {
         g.fill(x + 2, y + 5, x + 5, y + 7, color);
     }
 
-    @Override
-    public int getX() { return x; }
-
-    @Override
-    public int getY() { return y; }
-
-    @Override
-    public void setPosition(int x, int y) {
-        this.x = x;
-        this.y = y;
-    }
-
-    @Override
-    public int getWidth() { return WIDTH; }
-
-    @Override
-    public int getHeight() { return lastHeight; }
+    @Override public int getX() { return x; }
+    @Override public int getY() { return y; }
+    @Override public void setPosition(int x, int y) { this.x = x; this.y = y; }
+    @Override public int getWidth() { return WIDTH; }
+    @Override public int getHeight() { return lastHeight; }
 }

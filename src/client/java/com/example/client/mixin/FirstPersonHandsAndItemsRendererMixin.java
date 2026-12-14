@@ -27,9 +27,10 @@ public class FirstPersonHandsAndItemsRendererMixin {
         poseStack.pushPose();
         poseStack.translate(vm.offsetX, vm.offsetY, vm.offsetZ);
 
-        if (vm.rotX != 0.0f) poseStack.mulPose(Axis.XP.rotationDegrees(vm.rotX));
-        if (vm.rotY != 0.0f) poseStack.mulPose(Axis.YP.rotationDegrees(vm.rotY));
-        if (vm.rotZ != 0.0f) poseStack.mulPose(Axis.ZP.rotationDegrees(vm.rotZ));
+        // ✅ Правильный метод для 26.3: rotateDegrees(Axis, float)
+        if (vm.rotX != 0.0f) poseStack.rotateDegrees(Axis.XP, vm.rotX);
+        if (vm.rotY != 0.0f) poseStack.rotateDegrees(Axis.YP, vm.rotY);
+        if (vm.rotZ != 0.0f) poseStack.rotateDegrees(Axis.ZP, vm.rotZ);
 
         poseStack.scale(vm.scale, vm.scale, vm.scale);
     }

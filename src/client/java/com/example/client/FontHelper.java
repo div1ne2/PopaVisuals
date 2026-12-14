@@ -1,12 +1,12 @@
 package com.example.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
+import org.joml.Matrix3x2fStack;
 
 public final class FontHelper {
 
@@ -24,13 +24,16 @@ public final class FontHelper {
 
     public static void drawText(GuiGraphicsExtractor g, Font font, String text, float x, float y, int color, boolean shadow, float scale) {
         if (text == null || text.isEmpty()) return;
-        PoseStack pose = g.pose();
-        pose.pushPose();
-        pose.translate(x, y, 0.0f);
-        pose.scale(scale, scale, 1.0f);
+
+        Matrix3x2fStack pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(x, y);
+        pose.scale(scale, scale);
+
         Component comp = Component.literal(text).withStyle(SMOOTH_STYLE);
         g.text(font, comp, 0, 0, color, shadow);
-        pose.popPose();
+
+        pose.popMatrix();
     }
 
     public static void drawCentered(GuiGraphicsExtractor g, Font font, String text, float centerX, float y, int color, boolean shadow) {

@@ -3,6 +3,7 @@ package com.example.client;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.item.Items;
 
 public class CoordsHUD extends Module {
 
@@ -17,7 +18,6 @@ public class CoordsHUD extends Module {
     private static final int CARD_BORDER = 0x22FFFFFF;
     private static final int TEXT_WHITE  = 0xFFFFFFFF;
     private static final int TEXT_MUTED  = 0xFF8E93A6;
-    private static final int ICON_CYAN   = 0xFF38BDF8;
 
     public CoordsHUD() {
         super("CoordsHUD");
@@ -36,19 +36,12 @@ public class CoordsHUD extends Module {
 
         drawBorderedRoundedRect(g, x, y, WIDTH, HEIGHT, 7, CARD_BG, CARD_BORDER);
 
-        drawCompassIcon(g, x + 8, y + 7, ICON_CYAN);
-        FontHelper.drawText(g, mc.font, "Position", x + 20, y + 8, TEXT_MUTED, false);
+        // Иконка компаса
+        drawItemIcon(g, Items.COMPASS, x + 6, y + 4);
+        FontHelper.drawText(g, mc.font, "Position", x + 21, y + 7, TEXT_MUTED, false);
 
         String coords = mc.player.getBlockX() + " / " + mc.player.getBlockY() + " / " + mc.player.getBlockZ();
         FontHelper.drawText(g, mc.font, coords, x + 10, y + 21, TEXT_WHITE, false);
-    }
-
-    private void drawCompassIcon(GuiGraphicsExtractor g, int x, int y, int color) {
-        g.fill(x + 3, y, x + 6, y + 2, color);
-        g.fill(x + 3, y + 8, x + 6, y + 10, color);
-        g.fill(x, y + 3, x + 2, y + 6, color);
-        g.fill(x + 7, y + 3, x + 9, y + 6, color);
-        g.fill(x + 3, y + 3, x + 6, y + 6, color);
     }
 
     @Override public int getX() { return x; }

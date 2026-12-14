@@ -3,7 +3,6 @@ package com.example.client;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -55,7 +54,7 @@ public class ActiveModulesHUD extends Module {
         drawBorderedRoundedRect(g, x, y, WIDTH, totalH, 7, CARD_BG, CARD_BORDER);
 
         FontHelper.drawText(g, mc.font, "Active modules", x + 8, y + 7, TEXT_HEADER, false);
-        drawItemIcon(g, Items.AMETHYST_SHARD, x + WIDTH - 20, y + 4);
+        drawIconShard(g, x + WIDTH - 20, y + 4, ICON_CYAN);
         g.fill(x + 6, y + HEADER_H - 1, x + WIDTH - 6, y + HEADER_H, HEADER_SEP);
 
         int ry = y + HEADER_H + 4;
@@ -65,7 +64,6 @@ public class ActiveModulesHUD extends Module {
         }
 
         for (Module m : active) {
-            // Ровная цветная точка 4x4 вместо кривого ромба
             g.fill(x + 8, ry + 4, x + 12, ry + 8, ICON_CYAN);
             FontHelper.drawText(g, mc.font, m.getName(), x + 18, ry + 1, TEXT_WHITE, false);
 

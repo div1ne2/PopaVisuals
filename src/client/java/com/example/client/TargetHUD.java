@@ -50,15 +50,13 @@ public class TargetHUD extends Module {
 
         LivingEntity found = null;
 
-        // Удар по сущности — держим цель 4 секунды (80 тиков)
-        if (mc.player.getLastHurtMob() instanceof LivingEntity hurt && hurt != mc.player && hurt.isAlive()) {
-            if (mc.player.distanceTo(hurt) <= 12.0f) {
-                lastAttackTick = mc.player.tickCount;
-                found = hurt;
-            }
+        if (mc.player.getLastHurtMob() instanceof LivingEntity hurt
+                && hurt != mc.player && hurt.isAlive()
+                && mc.player.distanceTo(hurt) <= 12.0f) {
+            lastAttackTick = mc.player.tickCount;
+            found = hurt;
         }
 
-        // Наведение прицела на цель в радиусе 4.5 блоков
         if (found == null && mc.crosshairPickEntity instanceof LivingEntity looked
                 && looked != mc.player && looked.isAlive()
                 && mc.player.distanceTo(looked) <= 4.5f) {
@@ -66,18 +64,13 @@ public class TargetHUD extends Module {
         }
 
         if (found != null) {
-            if (target != found) {
-                displayHealth = found.getHealth();
-            }
+            if (target != found) displayHealth = found.getHealth();
             target = found;
         } else if (target != null) {
             boolean expired = (mc.player.tickCount - lastAttackTick) > 80;
             boolean invalid = !target.isAlive() || target.isRemoved()
                     || mc.player.distanceTo(target) > 15.0f;
-
-            if (expired || invalid) {
-                target = null;
-            }
+            if (expired || invalid) target = null;
         }
 
         if (target != null) {
@@ -96,9 +89,7 @@ public class TargetHUD extends Module {
         LivingEntity renderTarget = isPreview ? mc.player : target;
         if (renderTarget == null) return;
 
-        if (isPreview) {
-            displayHealth = renderTarget.getHealth();
-        }
+        if (isPreview) displayHealth = renderTarget.getHealth();
 
         drawBorderedRoundedRect(g, x, y, WIDTH, HEIGHT, 8, CARD_BG, CARD_BORDER);
 

@@ -46,6 +46,7 @@ public class ExampleModClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (!(screen instanceof ChatScreen)) return;
 
+            // Разрешаем перетаскивание HUD-виджетов
             ScreenMouseEvents.allowMouseClick(screen).register((s, event) ->
                     !HudDragManager.onMouseClicked(event.x(), event.y(), event.button())
             );
@@ -57,11 +58,11 @@ public class ExampleModClient implements ClientModInitializer {
             ScreenMouseEvents.allowMouseRelease(screen).register((s, event) ->
                     !HudDragManager.onMouseReleased()
             );
-        });
 
-        // Рендерим HUD-виджеты поверх чата, чтобы их можно было перетаскивать
-        ScreenEvents.afterRender(ChatScreen.class).register((screen, graphics, mouseX, mouseY, tickDelta) -> {
-            HudDragManager.renderAllHudWidgets(graphics, mouseX, mouseY);
+            // Рендерим HUD-виджеты поверх чата (используя экземпляр screen)
+            ScreenEvents.afterRender(screen).register((s, graphics, mouseX, mouseY, tickDelta) -> {
+                HudDragManager.renderAllHudWidgets(graphics, mouseX, mouseY);
+            });
         });
 
         HudElementRegistry.attachElementAfter(

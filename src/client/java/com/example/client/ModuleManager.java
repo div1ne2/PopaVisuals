@@ -8,12 +8,17 @@ public class ModuleManager {
 
     public static void init() {
         MODULES.clear();
+        // Visuals
         MODULES.add(new JumpCircles());
         MODULES.add(new Trails());
         MODULES.add(new TargetESP());
-        MODULES.add(new TargetHUD());
-        MODULES.add(new ViewModel()); // <-- Добавлено
+        MODULES.add(new ViewModel());
+        // HUD
         MODULES.add(new WatermarkHUD());
+        MODULES.add(new TargetHUD());
+        MODULES.add(new CoordsHUD());
+        MODULES.add(new ActiveModulesHUD());
+        MODULES.add(new HotkeysHUD());
     }
 
     public static void onTick() {

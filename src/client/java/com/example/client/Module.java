@@ -2,9 +2,6 @@ package com.example.client;
 
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import org.joml.Matrix3x2fStack;
 
 public abstract class Module {
 
@@ -73,15 +70,76 @@ public abstract class Module {
                 && mouseY >= getY() && mouseY <= getY() + getHeight();
     }
 
-    // Настоящая иконка предмета Minecraft в масштабе 0.75f
-    public static void drawItemIcon(GuiGraphicsExtractor g, Item item, float x, float y) {
-        Matrix3x2fStack pose = g.pose();
-        pose.pushMatrix();
-        pose.translate(x, y);
-        pose.scale(0.75f, 0.75f);
-        g.renderItem(new ItemStack(item), 0, 0);
-        pose.popMatrix();
+    // ===== Аккуратные минималистичные иконки (ровные линии, без лесенок) =====
+
+    /** Молния (FPS) */
+    public static void drawIconBolt(GuiGraphicsExtractor g, int x, int y, int color) {
+        g.fill(x + 6, y + 1, x + 10, y + 3, color);
+        g.fill(x + 5, y + 3, x + 9, y + 5, color);
+        g.fill(x + 4, y + 5, x + 8, y + 7, color);
+        g.fill(x + 4, y + 7, x + 8, y + 9, color);
+        g.fill(x + 3, y + 9, x + 7, y + 11, color);
+        g.fill(x + 5, y + 11, x + 8, y + 13, color);
     }
+
+    /** Компас (Position) */
+    public static void drawIconCompass(GuiGraphicsExtractor g, int x, int y, int color) {
+        // Ровная рамка 11x11
+        g.fill(x + 2, y + 1, x + 10, y + 2, color);
+        g.fill(x + 2, y + 11, x + 10, y + 12, color);
+        g.fill(x + 1, y + 2, x + 2, y + 11, color);
+        g.fill(x + 10, y + 2, x + 11, y + 11, color);
+        // Стрелка
+        g.fill(x + 6, y + 3, x + 7, y + 10, color);
+        g.fill(x + 3, y + 6, x + 10, y + 7, color);
+        // Центр
+        g.fill(x + 5, y + 5, x + 8, y + 8, 0xFFFFFFFF);
+    }
+
+    /** Жемчуг / планета (Server) */
+    public static void drawIconPearl(GuiGraphicsExtractor g, int x, int y, int color) {
+        g.fill(x + 3, y + 2, x + 9, y + 4, color);
+        g.fill(x + 2, y + 4, x + 10, y + 8, color);
+        g.fill(x + 3, y + 8, x + 9, y + 10, color);
+        g.fill(x + 5, y + 5, x + 7, y + 7, 0xFFFFFFFF);
+    }
+
+    /** Часы (tick/s) */
+    public static void drawIconClock(GuiGraphicsExtractor g, int x, int y, int color) {
+        // Рамка часов
+        g.fill(x + 3, y + 1, x + 9, y + 2, color);
+        g.fill(x + 3, y + 11, x + 9, y + 12, color);
+        g.fill(x + 1, y + 3, x + 2, y + 10, color);
+        g.fill(x + 10, y + 3, x + 11, y + 10, color);
+        g.fill(x + 2, y + 2, x + 3, y + 3, color);
+        g.fill(x + 9, y + 2, x + 10, y + 3, color);
+        g.fill(x + 2, y + 10, x + 3, y + 11, color);
+        g.fill(x + 9, y + 10, x + 10, y + 11, color);
+        // Стрелки
+        g.fill(x + 6, y + 3, x + 7, y + 6, color);
+        g.fill(x + 6, y + 6, x + 9, y + 7, color);
+    }
+
+    /** Бирка / name tag (Hotkeys) */
+    public static void drawIconTag(GuiGraphicsExtractor g, int x, int y, int color) {
+        g.fill(x + 2, y + 3, x + 11, y + 10, color);
+        g.fill(x + 1, y + 4, x + 2, y + 9, color);
+        g.fill(x + 11, y + 4, x + 12, y + 9, color);
+        // Отверстие
+        g.fill(x + 4, y + 5, x + 6, y + 7, 0xFF16181D);
+    }
+
+    /** Кристалл / молния (Active modules) */
+    public static void drawIconShard(GuiGraphicsExtractor g, int x, int y, int color) {
+        g.fill(x + 5, y + 1, x + 8, y + 3, color);
+        g.fill(x + 4, y + 3, x + 9, y + 5, color);
+        g.fill(x + 3, y + 5, x + 10, y + 7, color);
+        g.fill(x + 4, y + 7, x + 9, y + 9, color);
+        g.fill(x + 5, y + 9, x + 8, y + 11, color);
+        g.fill(x + 6, y + 2, x + 7, y + 10, 0xFFFFFFFF);
+    }
+
+    // ===== Скруглённые прямоугольники =====
 
     public static void fillRoundedRect(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
         if (w <= 0 || h <= 0) return;

@@ -45,19 +45,28 @@ public class ExampleModClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (!(screen instanceof ChatScreen)) return;
 
-            ScreenMouseEvents.allowMouseClick(screen).register((s, event) ->
-                    !HudDragManager.onMouseClicked(event.x(), event.y(), event.button())
-            );
+            // Не отменяем mouseClicked, чтобы MouseHandler запустил отслеживание перетаскивания
+            ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
+                HudDragManager.onMouseClicked(event.x(), event.y(), event.button());
+                return true;
+            });
 
-            ScreenMouseEvents.allowMouseDrag(screen).register((s, event, dragX, dragY) ->
-                    !HudDragManager.onMouseDragged(event.x(), event.y())
-            );
+            ScreenMouseEvents.allowMouseDrag(screen).register((s, event, dragX, dragY) -> {
+                if (HudDragManager.isDragging()) {
+                    HudDragManager.onMouseDragged(event.x(), event.y());
+                    return false;
+                }
+                return true;
+            });
 
-            ScreenMouseEvents.allowMouseRelease(screen).register((s, event) ->
-                    !HudDragManager.onMouseReleased()
-            );
+            ScreenMouseEvents.allowMouseRelease(screen).register((s, event) -> {
+                if (HudDragManager.isDragging()) {
+                    HudDragManager.onMouseReleased();
+                    return false;
+                }
+                return true;
+            });
 
-            // ✅ В 26.3 метод называется afterExtract, а не afterRender
             ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, tickDelta) -> {
                 HudDragManager.renderAllHudWidgets(graphics, mouseX, mouseY);
             });

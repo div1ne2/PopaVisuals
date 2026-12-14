@@ -3,6 +3,7 @@ package com.example.client;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -60,36 +61,24 @@ public class HotkeysHUD extends Module {
         drawBorderedRoundedRect(g, x, y, WIDTH, totalH, 7, CARD_BG, CARD_BORDER);
 
         FontHelper.drawText(g, mc.font, "Hotkeys", x + 8, y + 7, TEXT_HEADER, false);
-        drawKeyboardIcon(g, x + WIDTH - 24, y + 5, ICON_BLUE);
+        // Иконка NAME_TAG в шапке
+        drawItemIcon(g, Items.NAME_TAG, x + WIDTH - 22, y + 4);
         g.fill(x + 6, y + HEADER_H - 1, x + WIDTH - 6, y + HEADER_H, HEADER_SEP);
 
         int ry = y + HEADER_H + 4;
         for (BindEntry e : entries) {
-            drawSmallDiamond(g, x + 8, ry + 3, ICON_BLUE);
-            FontHelper.drawText(g, mc.font, e.label(), x + 18, ry, TEXT_WHITE, false);
+            // Ровная цветная точка 4x4
+            g.fill(x + 8, ry + 4, x + 12, ry + 8, ICON_BLUE);
+            FontHelper.drawText(g, mc.font, e.label(), x + 18, ry + 1, TEXT_WHITE, false);
 
             String key = e.key();
             int kw = Math.max(12, FontHelper.textWidth(mc.font, key) + 6);
             int kx = x + WIDTH - kw - 8;
-            fillRoundedRect(g, kx, ry - 2, kw, 12, 3, KEY_BG);
-            FontHelper.drawCentered(g, mc.font, key, kx + kw / 2.0f, ry + 1, KEY_TEXT, false);
+            fillRoundedRect(g, kx, ry - 1, kw, 12, 3, KEY_BG);
+            FontHelper.drawCentered(g, mc.font, key, kx + kw / 2.0f, ry + 2, KEY_TEXT, false);
 
             ry += ROW_H;
         }
-    }
-
-    private void drawKeyboardIcon(GuiGraphicsExtractor g, int x, int y, int color) {
-        fillRoundedRect(g, x, y, 16, 11, 2, 0xFF1E3A52);
-        g.fill(x + 3, y + 3, x + 5, y + 4, color);
-        g.fill(x + 7, y + 3, x + 9, y + 4, color);
-        g.fill(x + 11, y + 3, x + 13, y + 4, color);
-        g.fill(x + 3, y + 6, x + 13, y + 8, color);
-    }
-
-    private void drawSmallDiamond(GuiGraphicsExtractor g, int x, int y, int color) {
-        g.fill(x + 2, y, x + 5, y + 2, color);
-        g.fill(x, y + 2, x + 7, y + 5, color);
-        g.fill(x + 2, y + 5, x + 5, y + 7, color);
     }
 
     @Override public int getX() { return x; }

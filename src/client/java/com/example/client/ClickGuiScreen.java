@@ -84,9 +84,6 @@ public class ClickGuiScreen extends Screen {
     private String searchQuery = "";
 
     private DraggingSlider draggingSlider = null;
-    private Module draggingHudModule = null;
-    private int hudDragOffsetX = 0;
-    private int hudDragOffsetY = 0;
 
     private static class DraggingSlider {
         final ViewModel module;
@@ -288,17 +285,8 @@ public class ClickGuiScreen extends Screen {
 
         graphics.fill(0, 0, this.width, this.height, 0x88000000);
 
-        // Отрисовка активных HUD-виджетов поверх затемнения (для перетаскивания)
-        DeltaTracker deltaTracker = DeltaTracker.ZERO;
-        for (Module m : ModuleManager.MODULES) {
-            if (m.isEnabled() && m.getCategory() == Module.Category.HUD) {
-                m.onRenderHud(graphics, deltaTracker);
-                if (m.isHovered(mouseX, mouseY)) {
-                    Module.drawBorderedRoundedRect(graphics, m.getX() - 2, m.getY() - 2,
-                            m.getWidth() + 4, m.getHeight() + 4, 6, 0x00111111, accent);
-                }
-            }
-        }
+        // Рисуем HUD-виджеты и подсветку перетаскивания
+        HudDragManager.renderAllHudWidgets(graphics, mouseX, mouseY);
 
         // Главное окно
         Module.drawBorderedRoundedRect(graphics, layout.panelX, layout.panelY, PANEL_WIDTH, PANEL_HEIGHT,
@@ -313,9 +301,9 @@ public class ClickGuiScreen extends Screen {
 
         if (layout.cards.isEmpty()) {
             String emptyText = searchQuery.isEmpty() ? "No modules in this category" : "Nothing found";
-            int tw = this.font.width(emptyText);
-            graphics.text(this.font, emptyText,
-                    layout.panelX + (PANEL_WIDTH - tw) / 2,
+            int tw = FontHelper.textWidth(this.font, emptyText);
+            FontHelper.drawText(this.font, emptyText,
+                    layout.panelX + (PANEL_WIDTH - tw) / 2.0f,
                     layout.contentTop + 60, COLOR_TEXT_MUTED, false);
         } else {
             for (CardLayout card : layout.cards) {
@@ -334,8 +322,8 @@ public class ClickGuiScreen extends Screen {
         graphics.disableScissor();
 
         String footer = "LMB - toggle  |  RMB - settings  |  Drag HUDs";
-        graphics.text(this.font, footer,
-                layout.panelX + 16, layout.panelY + PANEL_HEIGHT - 15, COLOR_TEXT_DIM, false);
+        FontHelper.drawText(this.font, footer,
+                layout.panelX + 16, layout.panelY + PANEL_HEIGHT - 14, COLOR_TEXT_DIM, false);
 
         drawDock(graphics, layout, mouseX, mouseY, accent);
     }
@@ -354,12 +342,12 @@ public class ClickGuiScreen extends Screen {
             int boxH = 24;
             Module.fillRoundedRect(g, boxX, boxY, boxW, boxH, 6, 0xFF1D1A29);
             int color = searchQuery.isEmpty() ? COLOR_TEXT_MUTED : COLOR_TEXT_ACTIVE;
-            g.text(this.font, searchDisplayText(), boxX + 8, boxY + 8, color, false);
+            FontHelper.drawText(this.font, searchDisplayText(), boxX + 8, boxY + 8, color, false);
         } else {
             int tabX = x + 44;
             for (Module.Category cat : Module.Category.values()) {
                 String label = cat.getDisplayName();
-                int tw = this.font.width(label);
+                int tw = FontHelper.textWidth(this.font, label);
                 boolean active = cat == activeCategory;
 
                 int tabY = y + 12;
@@ -367,7 +355,7 @@ public class ClickGuiScreen extends Screen {
                         && mouseY >= y + 6 && mouseY <= y + HEADER_HEIGHT - 6;
 
                 int textColor = active ? COLOR_TEXT_ACTIVE : (hovered ? 0xFFB8B4C8 : COLOR_TEXT_MUTED);
-                g.text(this.font, label, tabX, tabY, textColor, false);
+                FontHelper.drawText(this.font, label, tabX, tabY, textColor, false);
 
                 if (active) {
                     Module.fillRoundedRect(g, tabX, tabY + 12, tw, 2, 1, accent);
@@ -447,13 +435,13 @@ public class ClickGuiScreen extends Screen {
         }
 
         int textColor = enabled ? COLOR_TEXT_ACTIVE : COLOR_TEXT_DISABLED;
-        g.text(this.font, m.getName(), x + 14, y + (h - 8) / 2, textColor, false);
+        FontHelper.drawText(this.font, m.getName(), x + 14, y + (h - 8) / 2.0f, textColor, false);
 
         int dotsX = x + w - 58;
         int dotsY = y + (h - 8) / 2;
         boolean dotsHover = mouseX >= dotsX - 4 && mouseX <= dotsX + 18
                 && mouseY >= y + 4 && mouseY <= y + h - 4;
-        g.text(this.font, "...", dotsX, dotsY, dotsHover ? COLOR_TEXT_ACTIVE : COLOR_TEXT_DIM, false);
+        FontHelper.drawText(this.font, "...", dotsX, dotsY, dotsHover ? COLOR_TEXT_ACTIVE : COLOR_TEXT_DIM, false);
 
         int toggleW = 26;
         int toggleH = 14;
@@ -487,24 +475,16 @@ public class ClickGuiScreen extends Screen {
 
         if (!offHandTab) {
             Module.fillRoundedRect(g, tabX, tabY, halfW - 2, tabH, 6, accent);
-            g.text(this.font, "Main Hand",
-                    tabX + (halfW - 2 - this.font.width("Main Hand")) / 2,
-                    tabY + 7, 0xFFFFFFFF, false);
+            FontHelper.drawCentered(this.font, "Main Hand", tabX + (halfW - 2) / 2.0f, tabY + 7, 0xFFFFFFFF, false);
 
             Module.fillRoundedRect(g, tabX + halfW + 2, tabY, halfW - 2, tabH, 6, COLOR_TAB_IDLE);
-            g.text(this.font, "Off Hand",
-                    tabX + halfW + 2 + (halfW - 2 - this.font.width("Off Hand")) / 2,
-                    tabY + 7, COLOR_TEXT_MUTED, false);
+            FontHelper.drawCentered(this.font, "Off Hand", tabX + halfW + 2 + (halfW - 2) / 2.0f, tabY + 7, COLOR_TEXT_MUTED, false);
         } else {
             Module.fillRoundedRect(g, tabX, tabY, halfW - 2, tabH, 6, COLOR_TAB_IDLE);
-            g.text(this.font, "Main Hand",
-                    tabX + (halfW - 2 - this.font.width("Main Hand")) / 2,
-                    tabY + 7, COLOR_TEXT_MUTED, false);
+            FontHelper.drawCentered(this.font, "Main Hand", tabX + (halfW - 2) / 2.0f, tabY + 7, COLOR_TEXT_MUTED, false);
 
             Module.fillRoundedRect(g, tabX + halfW + 2, tabY, halfW - 2, tabH, 6, accent);
-            g.text(this.font, "Off Hand",
-                    tabX + halfW + 2 + (halfW - 2 - this.font.width("Off Hand")) / 2,
-                    tabY + 7, 0xFFFFFFFF, false);
+            FontHelper.drawCentered(this.font, "Off Hand", tabX + halfW + 2 + (halfW - 2) / 2.0f, tabY + 7, 0xFFFFFFFF, false);
         }
     }
 
@@ -519,11 +499,11 @@ public class ClickGuiScreen extends Screen {
         float[] mins = {-2.0f, -2.0f, -2.0f, 0.2f, -180.0f, -180.0f, -180.0f};
         float[] maxs = {2.0f, 2.0f, 2.0f, 2.0f, 180.0f, 180.0f, 180.0f};
 
-        g.text(this.font, labels[sl.index], sl.sliderX, sl.sliderY + 2, COLOR_TEXT_MUTED, false);
+        FontHelper.drawText(this.font, labels[sl.index], sl.sliderX, sl.sliderY + 2, COLOR_TEXT_MUTED, false);
         String valStr = String.format(Locale.ROOT, "%.2f", values[sl.index]);
-        g.text(this.font, valStr,
-                sl.sliderX + sl.sliderWidth - this.font.width(valStr),
-                sl.sliderY + 2, COLOR_TEXT_ACTIVE, false);
+        int valW = FontHelper.textWidth(this.font, valStr);
+        FontHelper.drawText(this.font, valStr,
+                sl.sliderX + sl.sliderWidth - valW, sl.sliderY + 2, COLOR_TEXT_ACTIVE, false);
 
         Module.fillRoundedRect(g, sl.sliderX, sl.barY, sl.sliderWidth, sl.barHeight, 2, COLOR_SLIDER_TRACK);
 
@@ -618,22 +598,15 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        // 0. Сначала пытаемся захватить HUD-виджет для перетаскивания
+        if (HudDragManager.onMouseClicked(event.x(), event.y(), event.button())) {
+            return true;
+        }
+
         LayoutSnapshot layout = computeLayout();
         int mouseX = (int) event.x();
         int mouseY = (int) event.y();
         int button = event.button();
-
-        // 0. Сначала проверяем клик по активным HUD-виджетам для перетаскивания
-        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
-            for (Module m : ModuleManager.MODULES) {
-                if (m.isEnabled() && m.getCategory() == Module.Category.HUD && m.isHovered(mouseX, mouseY)) {
-                    draggingHudModule = m;
-                    hudDragOffsetX = mouseX - m.getX();
-                    hudDragOffsetY = mouseY - m.getY();
-                    return true;
-                }
-            }
-        }
 
         int panelX = layout.panelX;
         int panelY = layout.panelY;
@@ -692,7 +665,7 @@ public class ClickGuiScreen extends Screen {
                 int tabX = panelX + 44;
                 for (Module.Category cat : Module.Category.values()) {
                     String label = cat.getDisplayName();
-                    int tw = this.font.width(label);
+                    int tw = FontHelper.textWidth(this.font, label);
                     if (mouseX >= tabX - 4 && mouseX <= tabX + tw + 4) {
                         activeCategory = cat;
                         scrollY = 0;
@@ -783,13 +756,7 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (draggingHudModule != null) {
-            int nx = (int) event.x() - hudDragOffsetX;
-            int ny = (int) event.y() - hudDragOffsetY;
-            draggingHudModule.setPosition(
-                    Math.max(0, Math.min(this.width - draggingHudModule.getWidth(), nx)),
-                    Math.max(0, Math.min(this.height - draggingHudModule.getHeight(), ny))
-            );
+        if (HudDragManager.onMouseDragged(event.x(), event.y())) {
             return true;
         }
         if (draggingSlider != null) {
@@ -801,8 +768,7 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (draggingHudModule != null) {
-            draggingHudModule = null;
+        if (HudDragManager.onMouseReleased()) {
             return true;
         }
         if (draggingSlider != null) {

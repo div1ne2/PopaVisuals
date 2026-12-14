@@ -174,11 +174,6 @@ public class ClickGuiScreen extends Screen {
         return ACCENT_COLORS[themeIndex % ACCENT_COLORS.length];
     }
 
-    @Override
-    public boolean isDragging() {
-        return draggingSlider != null || HudDragManager.isDragging();
-    }
-
     private LayoutSnapshot computeLayout() {
         int panelX = (this.width - PANEL_WIDTH) / 2;
         int panelY = (this.height - PANEL_HEIGHT) / 2 - 10;
@@ -289,10 +284,8 @@ public class ClickGuiScreen extends Screen {
 
         graphics.fill(0, 0, this.width, this.height, 0x88000000);
 
-        // 1. Сначала рисуем HUD-виджеты, чтобы окно ClickGUI всегда было поверх них
         HudDragManager.renderAllHudWidgets(graphics, mouseX, mouseY);
 
-        // 2. Главное окно ClickGUI
         Module.drawBorderedRoundedRect(graphics, layout.panelX, layout.panelY, PANEL_WIDTH, PANEL_HEIGHT,
                 PANEL_RADIUS, COLOR_PANEL_BG, COLOR_PANEL_BORDER);
 
@@ -617,7 +610,6 @@ public class ClickGuiScreen extends Screen {
         boolean insideDock = mouseX >= dockX && mouseX <= dockX + DOCK_WIDTH
                 && mouseY >= dockY && mouseY <= dockY + DOCK_HEIGHT;
 
-        // Если клик вне окна ClickGUI и дока — пытаемся начать перетаскивание HUD-виджета
         if (!insidePanel && !insideDock) {
             if (HudDragManager.onMouseClicked(event.x(), event.y(), event.button())) {
                 return true;

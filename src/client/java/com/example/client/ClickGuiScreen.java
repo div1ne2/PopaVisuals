@@ -174,6 +174,11 @@ public class ClickGuiScreen extends Screen {
         return ACCENT_COLORS[themeIndex % ACCENT_COLORS.length];
     }
 
+    @Override
+    public boolean isDragging() {
+        return draggingSlider != null || HudDragManager.isDragging();
+    }
+
     private LayoutSnapshot computeLayout() {
         int panelX = (this.width - PANEL_WIDTH) / 2;
         int panelY = (this.height - PANEL_HEIGHT) / 2 - 10;
@@ -284,7 +289,10 @@ public class ClickGuiScreen extends Screen {
 
         graphics.fill(0, 0, this.width, this.height, 0x88000000);
 
-        // Главное окно
+        // 1. Сначала рисуем HUD-виджеты, чтобы окно ClickGUI всегда было поверх них
+        HudDragManager.renderAllHudWidgets(graphics, mouseX, mouseY);
+
+        // 2. Главное окно ClickGUI
         Module.drawBorderedRoundedRect(graphics, layout.panelX, layout.panelY, PANEL_WIDTH, PANEL_HEIGHT,
                 PANEL_RADIUS, COLOR_PANEL_BG, COLOR_PANEL_BORDER);
 
@@ -317,14 +325,11 @@ public class ClickGuiScreen extends Screen {
 
         graphics.disableScissor();
 
-        String footer = "LMB - toggle  |  RMB - settings  |  Drag HUDs";
+        String footer = "LMB - toggle  |  RMB - settings  |  Drag HUDs (ChatScreen)";
         FontHelper.drawText(graphics, this.font, footer,
-                layout.panelX + 16, layout.panelY + PANEL_HEIGHT - 14, COLOR_TEXT_DIM, false);
+                layout.panelX + 16, layout.panelY + PANEL_HEIGHT - 15, COLOR_TEXT_DIM, false);
 
         drawDock(graphics, layout, mouseX, mouseY, accent);
-
-        // HUD-виджеты рисуем поверх ClickGUI, чтобы их было видно и удобно перетаскивать
-        HudDragManager.renderAllHudWidgets(graphics, mouseX, mouseY);
     }
 
     private void drawHeader(GuiGraphicsExtractor g, LayoutSnapshot layout,
@@ -597,10 +602,6 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (HudDragManager.onMouseClicked(event.x(), event.y(), event.button())) {
-            return true;
-        }
-
         LayoutSnapshot layout = computeLayout();
         int mouseX = (int) event.x();
         int mouseY = (int) event.y();
@@ -608,12 +609,24 @@ public class ClickGuiScreen extends Screen {
 
         int panelX = layout.panelX;
         int panelY = layout.panelY;
-
         int dockX = (this.width - DOCK_WIDTH) / 2;
         int dockY = panelY + PANEL_HEIGHT + 10;
-        if (button == InputConstants.MOUSE_BUTTON_LEFT
-                && mouseX >= dockX && mouseX <= dockX + DOCK_WIDTH
-                && mouseY >= dockY && mouseY <= dockY + DOCK_HEIGHT) {
+
+        boolean insidePanel = mouseX >= panelX && mouseX <= panelX + PANEL_WIDTH
+                && mouseY >= panelY && mouseY <= panelY + PANEL_HEIGHT;
+        boolean insideDock = mouseX >= dockX && mouseX <= dockX + DOCK_WIDTH
+                && mouseY >= dockY && mouseY <= dockY + DOCK_HEIGHT;
+
+        // Если клик вне окна ClickGUI и дока — пытаемся начать перетаскивание HUD-виджета
+        if (!insidePanel && !insideDock) {
+            if (HudDragManager.onMouseClicked(event.x(), event.y(), event.button())) {
+                return true;
+            }
+            searchFocused = false;
+            return super.mouseClicked(event, doubleClick);
+        }
+
+        if (insideDock && button == InputConstants.MOUSE_BUTTON_LEFT) {
             searchFocused = false;
             Module.Category[] cats = Module.Category.values();
             for (int i = 0; i < 4; i++) {
@@ -673,12 +686,6 @@ public class ClickGuiScreen extends Screen {
                 }
             }
 
-            searchFocused = false;
-            return super.mouseClicked(event, doubleClick);
-        }
-
-        if (mouseX < layout.panelX || mouseX > layout.panelX + PANEL_WIDTH
-                || mouseY < layout.panelY || mouseY > layout.panelY + PANEL_HEIGHT) {
             searchFocused = false;
             return super.mouseClicked(event, doubleClick);
         }

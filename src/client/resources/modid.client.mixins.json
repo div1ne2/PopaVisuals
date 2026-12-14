@@ -4,8 +4,7 @@
   "package": "com.example.client.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "FirstPersonHandsAndItemsRendererMixin",
-    "ChatScreenMixin"
+    "FirstPersonHandsAndItemsRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
